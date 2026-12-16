@@ -126,4 +126,5 @@ Origin: https://hoadondientu.gdt.gov.vn
 - Repo công khai, bắt đầu lịch sử mới (1 commit) từ code của repo private cũ. Lịch sử thay đổi chi tiết trước đây không đưa sang vì có chứa dữ liệu hóa đơn thật.
 - `invoice_template.xlsx`: chỉ còn tiêu đề và header (6 dòng đầu), không còn dữ liệu.
 - Test dùng số liệu ẩn danh (ký hiệu/số HĐ, MST giả).
-- Docker: image trên Docker Hub (`maduduma/crawl-data-etax`) không còn dùng nữa. `docker-compose.yml` giờ `build: .` (image local `tra-cuu-hoa-don:local`), `run.bat`/`run.sh` build thay vì pull, mở đúng cổng 8087. Bỏ `push-image.bat`.
+- Bỏ hẳn bản Docker (Dockerfile, docker-compose.yml, .dockerignore, run.bat, run.sh, push-image.bat); chỉ phát hành bản portable `.vbs` qua GitHub Releases. `start.bat` (chạy dev) chỉ nghe 127.0.0.1.
+- Thêm `LICENSE` (MIT) + miễn trừ trách nhiệm trong `README.md` và `README_USER.txt`.

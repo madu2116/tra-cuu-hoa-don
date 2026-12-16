@@ -5,6 +5,11 @@ YÊU CẦU:
 - Máy đã cài sẵn Google Chrome (https://www.google.com/chrome/).
 - Không cần cài Python, không cần Docker.
 
+LƯU Ý:
+- Đây là công cụ KHÔNG CHÍNH THỨC, không thuộc Tổng cục Thuế.
+- Số liệu Excel/PDF chỉ để tham khảo, hãy đối chiếu với cổng hoadondientu.gdt.gov.vn trước khi dùng.
+- Người dùng tự chịu trách nhiệm khi sử dụng (xem LICENSE trên GitHub).
+
 CÁCH CHẠY:
 1. Giải nén toàn bộ thư mục này ra một vị trí cố định (ví dụ: D:\TraCuuHoaDon).
 2. Double-click file "TraCuuHoaDon.vbs" (không hiện cửa sổ đen nào).
