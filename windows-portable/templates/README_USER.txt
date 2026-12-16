@@ -21,8 +21,7 @@ DỪNG ỨNG DỤNG:
 - Bấm nút "Tắt ứng dụng" ở góc phải trên của trang web, xác nhận là xong.
 
 XEM LOG KHI GẶP LỖI:
-- Mở file "app.log" trong thư mục này (log của lần chạy gần nhất), hoặc
-- Chạy "start.bat" thay vì .vbs — hiện cửa sổ đen có log trực tiếp.
+- Mở file "app.log" trong thư mục này (log của lần chạy gần nhất) và gửi kèm khi báo lỗi.
 
 CẬP NHẬT TỰ ĐỘNG:
 - Mỗi lần mở ứng dụng, ứng dụng tự kiểm tra bản mới trên mạng.

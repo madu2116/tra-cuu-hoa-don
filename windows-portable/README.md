@@ -25,7 +25,7 @@ Script sẽ tự động:
 5. **Không** chạy `playwright install chromium` — vì dùng `BROWSER_CHANNEL=chrome` (Chrome có sẵn trên máy user), không cần tải Chromium riêng (~300MB)
 6. Copy source code (`server.py`, `runner.py`, `templates/`, ...) vào `dist/TraCuuHoaDon/app/`
 7. Tạo `.env` mặc định (`HEADLESS=true`, `BROWSER_CHANNEL=chrome`)
-8. Copy `start.bat` + `README_USER.txt` vào thư mục gốc
+8. Copy `TraCuuHoaDon.vbs`, `launcher.py`, `updater.py`, `update.ini` + `README_USER.txt` vào thư mục gốc
 9. Đóng gói tất cả thành `dist/TraCuuHoaDon-v1.0-portable.zip`
 
 ## Output
@@ -35,14 +35,14 @@ windows-portable/dist/
 ├── TraCuuHoaDon/                    ← thư mục portable (test thử trước khi gửi)
 │   ├── runtime/                     ← Python embeddable + site-packages
 │   ├── app/                         ← source code + .env + output/
-│   ├── start.bat                    ← user double-click file này
+│   ├── TraCuuHoaDon.vbs             ← user double-click file này
 │   └── README_USER.txt
 └── TraCuuHoaDon-v1.0-portable.zip   ← gửi file này cho user
 ```
 
 ## Test trước khi gửi cho user
 
-Trong `dist/TraCuuHoaDon/`, double-click `start.bat`. Nếu mở được
+Trong `dist/TraCuuHoaDon/`, double-click `TraCuuHoaDon.vbs` (debug: `runtime\python.exe launcher.py`). Nếu mở được
 `http://localhost:8000` và đăng nhập/tìm kiếm/in PDF chạy bình thường → đóng gói ZIP và gửi.
 
 ## Cập nhật version sau (v1.1, v1.2, ...)

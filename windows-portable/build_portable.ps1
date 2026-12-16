@@ -81,7 +81,6 @@ $envContent = @(
 ) -join "`r`n"
 [System.IO.File]::WriteAllText((Join-Path $AppDir ".env"), $envContent, [System.Text.Encoding]::ASCII)
 
-Copy-Item (Join-Path $ScriptDir "templates\start.bat") -Destination $DistDir
 Copy-Item (Join-Path $ScriptDir "templates\README_USER.txt") -Destination $DistDir
 Copy-Item (Join-Path $ScriptDir "templates\updater.py") -Destination $DistDir
 Copy-Item (Join-Path $ScriptDir "templates\update.ini") -Destination $DistDir
@@ -106,4 +105,4 @@ Compress-Archive -Path $DistDir -DestinationPath $ZipPath -Force
 
 Write-Host ""
 Write-Host "HOAN TAT! File portable: $ZipPath" -ForegroundColor Green
-Write-Host "Gui file ZIP nay cho user, huong dan giai nen va chay start.bat (xem README_USER.txt)." -ForegroundColor Green
+Write-Host "Gui file ZIP nay cho user, huong dan giai nen va chay TraCuuHoaDon.vbs (xem README_USER.txt)." -ForegroundColor Green

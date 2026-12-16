@@ -127,4 +127,5 @@ Origin: https://hoadondientu.gdt.gov.vn
 - `invoice_template.xlsx`: chỉ còn tiêu đề và header (6 dòng đầu), không còn dữ liệu.
 - Test dùng số liệu ẩn danh (ký hiệu/số HĐ, MST giả).
 - Bỏ hẳn bản Docker (Dockerfile, docker-compose.yml, .dockerignore, run.bat, run.sh, push-image.bat); chỉ phát hành bản portable `.vbs` qua GitHub Releases. `start.bat` (chạy dev) chỉ nghe 127.0.0.1.
+- Gói zip portable không còn `start.bat` (chế độ debug: `runtime\python.exe launcher.py`).
 - Thêm `LICENSE` (MIT) + miễn trừ trách nhiệm trong `README.md` và `README_USER.txt`.

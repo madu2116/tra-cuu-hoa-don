@@ -2,7 +2,7 @@
 launcher.py — khởi động bản portable KHÔNG hiện cửa sổ console.
 
 Được TraCuuHoaDon.vbs chạy bằng runtime\\pythonw.exe (GUI subsystem, không có
-console). start.bat chạy cùng file này bằng python.exe = chế độ debug (thấy log).
+console). Chạy bằng runtime\python.exe launcher.py = chế độ debug (thấy log).
 
 Luồng:
   1. pythonw không có stdout → redirect toàn bộ print/log vào app.log (ghi đè
@@ -46,9 +46,9 @@ if _IS_PYTHONW or sys.stdout is None or sys.stderr is None:
     sys.stdout = _log_f
     sys.stderr = _log_f
 else:
-    # Console thật (start.bat) — ép UTF-8 phòng khi chcp không áp dụng hết
+    # Console thật (python.exe launcher.py) — ép UTF-8 phòng khi chcp không áp dụng hết
     # cho luồng stdout của Python (vd chạy trực tiếp python.exe, bỏ qua
-    # bước chcp 65001 trong start.bat).
+    # chcp 65001).
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
         sys.stderr.reconfigure(encoding="utf-8", errors="replace")

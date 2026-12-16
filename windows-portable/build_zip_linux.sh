@@ -20,7 +20,7 @@ cp -r "$ROOT/templates" "$ROOT/invoice_assets" "$D/app/"
 mkdir -p "$D/app/output"
 
 echo "=== 2/4: Copy launcher ==="
-cp "$TPL"/{updater.py,launcher.py,TraCuuHoaDon.vbs,start.bat,README_USER.txt,update.ini} "$D/"
+cp "$TPL"/{updater.py,launcher.py,TraCuuHoaDon.vbs,README_USER.txt,update.ini} "$D/"
 # Repo public → updater gọi GitHub không cần token. KHÔNG nhúng token vào gói
 # phát hành công khai (ai tải gói cũng đọc được token).
 sed -i "s|^token =.*|token =|" "$D/update.ini"

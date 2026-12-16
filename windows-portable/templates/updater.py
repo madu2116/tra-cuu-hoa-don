@@ -1,7 +1,7 @@
 """
 updater.py — kiểm tra & cập nhật code app từ GitHub cho bản portable Windows.
 
-Được start.bat chạy (bằng runtime\\python.exe) TRƯỚC khi khởi động server:
+Được launcher.py gọi TRƯỚC khi khởi động server:
   1. Gọi GitHub API lấy commit mới nhất của nhánh main, so với SHA đang lưu
      trong update_state.json.
   2. Nếu có bản mới → hiện thông báo (message + ngày commit) và hỏi [Y/n].
@@ -23,7 +23,7 @@ An toàn:
     mới — xem CLAUDE.md 2026-09-24 "auto-update tự cài dependency".
   - updater.py TỰ cập nhật chính nó (từ windows-portable/templates/ trong
     zipball — file .py đang chạy đã nằm trong RAM, đè an toàn; hiệu lực từ
-    lần chạy sau). KHÔNG tự update start.bat (sửa .bat đang chạy gây lỗi
+    lần chạy sau). KHÔNG tự update file .bat (sửa .bat đang chạy gây lỗi
     Windows) và update.ini (chứa token user đã điền).
 
 Cấu hình trong update.ini (cạnh file này): repo, branch, token. Repo public
