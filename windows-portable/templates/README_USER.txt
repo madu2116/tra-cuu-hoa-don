@@ -1,0 +1,39 @@
+﻿TRA CỨU HÓA ĐƠN ĐIỆN TỬ — HƯỚNG DẪN SỬ DỤNG
+=============================================
+
+YÊU CẦU:
+- Máy đã cài sẵn Google Chrome (https://www.google.com/chrome/).
+- Không cần cài Python, không cần Docker.
+
+CÁCH CHẠY:
+1. Giải nén toàn bộ thư mục này ra một vị trí cố định (ví dụ: D:\TraCuuHoaDon).
+2. Double-click file "TraCuuHoaDon.vbs" (không hiện cửa sổ đen nào).
+3. Trình duyệt mở ngay trang "Đang khởi động…", đợi vài giây sẽ tự chuyển vào ứng dụng.
+4. Đăng nhập theo hướng dẫn ở bước ① trên trang, rồi tra cứu bình thường.
+   (Mở lại .vbs khi ứng dụng đang chạy chỉ mở thêm tab trình duyệt, không sao cả.)
+
+DỪNG ỨNG DỤNG:
+- Bấm nút "Tắt ứng dụng" ở góc phải trên của trang web, xác nhận là xong.
+
+XEM LOG KHI GẶP LỖI:
+- Mở file "app.log" trong thư mục này (log của lần chạy gần nhất), hoặc
+- Chạy "start.bat" thay vì .vbs — hiện cửa sổ đen có log trực tiếp.
+
+CẬP NHẬT TỰ ĐỘNG:
+- Mỗi lần mở ứng dụng, ứng dụng tự kiểm tra bản mới trên mạng.
+- Nếu có bản mới sẽ hiện hộp thoại hỏi "Cập nhật ngay?":
+    + Yes = cập nhật rồi khởi động bản mới
+    + No  = bỏ qua, chạy bản hiện tại
+- Nếu ứng dụng đang chạy sẵn, hộp thoại sẽ nhắc bấm "Tắt ứng dụng" rồi mở lại để cập nhật.
+- Nếu mất mạng/lỗi, ứng dụng vẫn chạy bình thường với bản hiện tại.
+
+NÂNG CẤP THỦ CÔNG BẰNG FILE ZIP (chỉ khi được yêu cầu —
+ví dụ bản cập nhật lớn đổi thư viện, hộp thoại sẽ báo "cần file ZIP mới"):
+- Xóa toàn bộ thư mục cũ.
+- Giải nén bản mới vào cùng vị trí.
+- Chạy lại TraCuuHoaDon.vbs như bình thường.
+
+LƯU Ý:
+- File Excel/PDF tải về nằm trong thư mục Tải xuống (Downloads) của trình duyệt.
+- Nếu Windows Defender / SmartScreen cảnh báo khi chạy, chọn "More info" -> "Run anyway"
+  (đây là file thông thường, cảnh báo xảy ra với file tải từ nguồn không xác định).

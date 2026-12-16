@@ -1,0 +1,128 @@
+# CLAUDE.md — Dự án Tra cứu Hóa đơn Điện tử
+
+## Mô tả dự án
+
+Công cụ tự động tra cứu và tải hóa đơn điện tử từ cổng **hoadondientu.gdt.gov.vn** của Tổng cục Thuế Việt Nam.
+
+**Luồng hoạt động:**
+1. Playwright đăng nhập (giải CAPTCHA bằng ddddocr), bắt JWT token + session cookies
+2. FastAPI + WebSocket phục vụ web UI, stream log realtime
+3. httpx gọi trực tiếp API `:30000` để tìm kiếm hóa đơn (không qua Playwright)
+4. Kết quả hiển thị trong bảng, xuất CSV, tải PDF
+
+---
+
+## Cấu trúc file
+
+| File | Vai trò |
+|------|---------|
+| `server.py` | FastAPI app, 2 WebSocket endpoint: `/ws/login`, `/ws/search` |
+| `runner.py` | `run_login()` → Playwright login + bắt JWT + cookies; `run_search()` → gọi API |
+| `api_search.py` | Gọi API tìm kiếm trực tiếp, chia tháng (SCO: ≤ 10 ngày), phân trang, dedup; `CaptchaSolver` gắn captcha cho mỗi trang SCO |
+| `login.py` | Playwright: đóng modal, click đăng nhập, giải CAPTCHA, submit |
+| `captcha.py` | ddddocr giải CAPTCHA local (không dùng cloud API): ảnh PNG đăng nhập + `SvgCaptchaReader` cho captcha SVG tìm kiếm HĐ máy tính tiền (cần Chrome để render) |
+| `config.py` | Biến môi trường: LOGIN_URL, HEADLESS, SLOW_MO, OUTPUT_DIR |
+| `templates/index.html` | Web UI: login, form tìm kiếm, log console, bảng kết quả |
+| `start.bat` | Double-click để chạy server, tự mở browser |
+
+---
+
+## API tìm kiếm hóa đơn
+
+**Base URL:** `https://hoadondientu.gdt.gov.vn:30000`
+
+| Tab | Endpoint |
+|-----|----------|
+| Mua vào | `GET /query/invoices/purchase` |
+| Bán ra | `GET /query/invoices/sold` |
+
+**Query params quan trọng:**
+```
+sort=tdlap:desc          # BẮT BUỘC dùng dấu : không phải liền chữ
+size=50                  # Server max = 50, min required per request
+search=<RSQL string>     # Xem bên dưới
+page=0                   # 0-indexed
+```
+
+**RSQL search string** (các điều kiện nối bằng `;`):
+```
+tdlap=ge=dd/MM/yyyyT00:00:00   # từ ngày
+tdlap=le=dd/MM/yyyyT23:59:59   # đến ngày
+tthai==<1-6>                    # trạng thái hóa đơn (BẮT BUỘC nếu lọc)
+ttxly==5                        # kết quả kiểm tra (mặc định =5, BẮT BUỘC)
+khmshdon==<value>               # ký hiệu mẫu số
+shdon==<value>                  # số hóa đơn
+khhdon==<value>                 # ký hiệu hóa đơn
+nmmst==<mst>                    # MST người mua
+```
+
+**Headers bắt buộc:**
+```
+Authorization: Bearer <JWT>
+Action: T%C3%ACm%20ki%E1%BA%BFm%20(h%C3%B3a%20%C4%91%C6%A1n%20mua%20v%C3%A0o)
+End-Point: /tra-cuu/tra-cuu-hoa-don
+Accept-Language: vi
+Origin: https://hoadondientu.gdt.gov.vn
+```
+
+> **Lưu ý quan trọng:** Server inject tự động `nmmst=in=(mst)` từ JWT. Nếu RSQL thiếu `ttxly`, server tạo RSQL invalid → HTTP 500.
+
+**Giới hạn server:**
+- `size` tối đa = 50
+- Khoảng thời gian tối đa = 1 tháng (400 nếu vượt) — **HĐ máy tính tiền (`sco-query`): ≤ 10 ngày + captcha mỗi trang** (`&ckey=&cvalue=`, xem Changelog 2026-10-27)
+- Rate limit: 429 nếu request quá nhanh → retry sau 5 giây
+
+---
+
+## Mapping dropdown
+
+**Trạng thái hóa đơn (`tthai`):**
+| Value | Label |
+|-------|-------|
+| 1 | Hóa đơn mới |
+| 2 | Hóa đơn thay thế |
+| 3 | Hóa đơn điều chỉnh |
+| 4 | Hóa đơn đã bị thay thế |
+| 5 | Hóa đơn đã bị điều chỉnh |
+| 6 | Hóa đơn đã bị hủy |
+
+**Kết quả kiểm tra (`ttxly`):**
+| Value | Label |
+|-------|-------|
+| 5 | Đã cấp mã hóa đơn *(mặc định)* |
+| 6 | Cục Thuế đã nhận không mã |
+| 8 | Cục Thuế đã nhận hóa đơn có mã khởi tạo từ máy tính tiền |
+
+---
+
+## Các vấn đề đã debug & giải pháp
+
+| Vấn đề | Nguyên nhân | Giải pháp |
+|--------|-------------|-----------|
+| HTTP 500 "is invalid" | `sort=tdlapdesc` (sai), thiếu `ttxly` | Đổi `sort=tdlap:desc`, luôn include `ttxly` |
+| HTTP 500 "is invalid" | `Action` header encoding sai (`%8F` thay vì `%BF`) | Fix encoding: `ki%E1%BA%BFm` |
+| HTTP 400 "không lớn hơn 1 tháng" | Search range > 1 tháng | Tự động chia thành nhiều chunk ≤ 1 tháng |
+| HTTP 500 "parameter 'ckey' ... not present" / 401 "Mã captcha không đúng." | SCO search bắt buộc captcha (10/2026) | `CaptchaSolver`: OCR → hỏi người dùng |
+| HTTP 400 "không được lớn hơn 10 ngày" | SCO search > 10 ngày (10/2026) | `_split_max_days(…, SCO_MAX_DAYS)` |
+| HTTP 500 "size phải ≤ 50" | Gửi `size=1000` | Giới hạn `size=50` |
+| Loop vô tận | Server không hỗ trợ `page` pagination, trả cùng data | Dedup bằng invoice ID, detect loop |
+| Kết quả thiếu data | `size` UI (display) override API size | Tách rời: API size=50 cứng, UI pageSize chỉ cho display |
+
+---
+
+## Rules khi thay đổi code
+
+> **BẮT BUỘC:** Mỗi khi có thay đổi code, cập nhật phần **Changelog** bên dưới với:
+> - Ngày thay đổi
+> - File bị thay đổi
+> - Mô tả ngắn gọn nội dung thay đổi
+
+---
+
+## Changelog
+
+### 2026-12-16 (bản công khai đầu tiên)
+
+- Repo công khai, bắt đầu lịch sử mới (1 commit) từ code của repo private cũ. Lịch sử thay đổi chi tiết trước đây không đưa sang vì có chứa dữ liệu hóa đơn thật.
+- `invoice_template.xlsx`: chỉ còn tiêu đề và header (6 dòng đầu), không còn dữ liệu.
+- Test dùng số liệu ẩn danh (ký hiệu/số HĐ, MST giả).

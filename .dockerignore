@@ -1,0 +1,14 @@
+.env
+.venv/
+venv/
+__pycache__/
+*.pyc
+output/
+.git/
+.gitignore
+*.md
+start.bat
+setup.bat
+run.bat
+run.sh
+push-image.bat

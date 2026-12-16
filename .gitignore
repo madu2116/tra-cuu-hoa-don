@@ -1,0 +1,25 @@
+# Credentials - KHÔNG bao giờ commit file này
+.env
+
+# Kết quả tìm kiếm (dữ liệu cá nhân) — ngoại trừ file template Excel
+output/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+*.egg-info/
+
+# Docker (không cần commit)
+# .dockerignore
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# Windows portable build output (Python runtime + zip, build lại bằng build_portable.ps1)
+windows-portable/dist/
+windows-portable/*.zip
