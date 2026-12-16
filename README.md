@@ -40,9 +40,9 @@ Script sẽ tự động:
 - Tạo file `.env` nếu chưa có
 - Kiểm tra Docker đang chạy
 - Build image và khởi động app
-- Mở trình duyệt tại http://localhost:8000
+- Mở trình duyệt tại http://localhost:8087
 
-> Lần đầu mất **5–10 phút** (tải image + Chromium ~1.5GB).
+> Lần đầu mất **5–10 phút** (build image + tải Chromium ~1.5GB).
 > Lần sau khởi động lại chỉ mất vài giây.
 
 **Dừng app**

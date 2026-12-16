@@ -31,8 +31,8 @@ echo [3/4] Dung container cu...
 docker compose down >nul 2>&1
 
 :: Pull image moi nhat va chay
-echo [4/4] Tai image moi nhat va khoi dong app...
-docker compose pull
+echo [4/4] Build image va khoi dong app (lan dau mat vai phut)...
+docker compose build
 docker image prune -f >nul 2>&1
 docker compose up -d
-start http://localhost:8000
+start http://localhost:8087

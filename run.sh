@@ -19,15 +19,15 @@ fi
 echo "      Docker OK."
 echo ""
 
-echo "[3/3] Tai image moi nhat va khoi dong app..."
-docker compose pull
+echo "[3/3] Build image va khoi dong app (lan dau mat vai phut)..."
+docker compose build
 docker compose up &
 
 sleep 3
 if [[ "$OSTYPE" == "darwin"* ]]; then
-    open "http://localhost:8000"
+    open "http://localhost:8087"
 elif [[ "$OSTYPE" == "linux-gnu"* ]]; then
-    xdg-open "http://localhost:8000"
+    xdg-open "http://localhost:8087"
 fi
 
 wait
