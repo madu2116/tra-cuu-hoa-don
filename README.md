@@ -5,6 +5,7 @@ Công cụ tra cứu, xuất Excel và in PDF hóa đơn điện tử từ cổn
 > ⚠️ **Miễn trừ trách nhiệm**
 >
 > - Đây là công cụ **không chính thức**, không thuộc và không được Tổng cục Thuế bảo trợ.
+> - **Chỉ dùng cho tài khoản và hóa đơn của chính bạn**, hoặc của đơn vị đã ủy quyền cho bạn. Không dùng để truy cập tài khoản hay dữ liệu của người khác khi chưa được phép.
 > - Số liệu trong file Excel/PDF chỉ để **tham khảo**. Một số trường hợp đặc biệt (chiết khấu, giảm thuế…) có thể tính lệch; hãy đối chiếu với cổng GDT trước khi dùng cho kê khai, báo cáo.
 > - Việc truy cập tự động có thể khiến GDT tạm chặn tài khoản/IP nếu gọi quá dày. Người dùng tự chịu trách nhiệm khi sử dụng.
 > - Phần mềm được cung cấp "nguyên trạng" (AS IS), không kèm bất kỳ bảo đảm nào — xem [LICENSE](LICENSE).
