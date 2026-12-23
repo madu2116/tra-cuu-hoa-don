@@ -72,6 +72,10 @@ Chạy test: `python -m pytest tests/`. Build bản portable: xem `windows-porta
 
 ---
 
+## Góp ý
+
+Gửi mail tới [lienhe@madu.id.vn](mailto:lienhe@madu.id.vn). Báo lỗi thì hãy mô tả lỗi, có thể gửi kèm nhật ký: trên trang web bấm "Xem nhật ký chi tiết" rồi "Tải về"; lỗi không mở được ứng dụng thì gửi file `app.log`. Nhật ký có thể chứa MST và số hóa đơn, hãy xem qua trước khi gửi.
+
 ## Giấy phép
 
 [MIT](LICENSE)

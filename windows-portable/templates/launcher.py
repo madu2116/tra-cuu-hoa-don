@@ -142,7 +142,7 @@ function check() {
         document.getElementById("t").textContent = "Ứng dụng chưa khởi động được";
         var m = document.getElementById("m");
         m.className = "err";
-        m.textContent = "Hãy đóng tab này, mở lại TraCuuHoaDon.vbs. Nếu vẫn lỗi, gửi file app.log trong thư mục ứng dụng cho người hỗ trợ.";
+        m.textContent = "Hãy đóng tab này, mở lại TraCuuHoaDon.vbs. Nếu vẫn lỗi, gửi file app.log trong thư mục ứng dụng tới lienhe@madu.id.vn.";
         return;
       }
       setTimeout(check, 700);

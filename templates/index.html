@@ -78,6 +78,17 @@ header > div:first-child { min-width: 0; }
 .empty p { color: var(--muted); max-width: 46ch; margin: 0 auto; }
 .stage:has(#resultsCard:not([hidden])) .empty, .stage:has(#statusCard:not([hidden])) .empty { display: none; }
 
+.contact { margin-top: 16px; font-size: 13px; color: var(--muted); text-align: center; }
+
+dialog.info { margin: auto; border: none; max-width: 460px; max-height: calc(100vh - 32px); overflow-y: auto; color: var(--ink);
+              padding: 20px 22px; }
+dialog.info::backdrop { background: rgba(21,34,56,.5); }
+.info p { font-size: 13.5px; color: var(--ink-2); }
+.info h4 { font-size: 13.5px; margin: 16px 0 4px; padding-top: 12px; border-top: 1px solid var(--rule); }
+.info h4 + p + p, .info h4 + p ~ .share-row { margin-top: 8px; }
+.share-row { display: flex; gap: 8px; margin-bottom: 6px; }
+.info .btn-row { justify-content: flex-end; margin-top: 14px; }
+
 /* ── Tabs ── */
 .tabs { display: flex; gap: 2px; background: var(--bg); border-radius: var(--radius-sm); padding: 3px; }
 .tab-btn { flex: 1; padding: 7px 8px; cursor: pointer; font-size: 13px; font-weight: 500; font-family: inherit;
@@ -360,6 +371,7 @@ tfoot td.sticky { z-index: 2; }
   </div>
   <div class="header-right">
     <span class="hdr-chip" id="hdrSession" hidden><span class="dot"></span><span id="hdrSessionText"></span></span>
+    <button type="button" class="btn-shutdown" id="btnInfo" aria-haspopup="dialog">Thông tin</button>
     <button id="btnShutdown" class="btn-shutdown" title="Tắt hẳn ứng dụng trên máy này" hidden>
       <svg class="icon"><use href="#i-power"/></svg> Tắt ứng dụng
     </button>
@@ -640,9 +652,29 @@ tfoot td.sticky { z-index: 2; }
     <h2>Chưa có hóa đơn nào</h2>
     <p>Kết nối tài khoản GDT, chọn khoảng ngày ở cột bên rồi bấm Tìm kiếm. Kết quả hiện ở đây để bạn lọc, xuất Excel hoặc in PDF.</p>
   </div>
+  <p class="contact">Góp ý: <a href="mailto:lienhe@madu.id.vn">lienhe@madu.id.vn</a></p>
   </div>
 
 </main>
+
+<dialog class="dialog info" id="infoDialog" aria-labelledby="infoTitle">
+  <h3 id="infoTitle">Thông tin</h3>
+  <p>Công cụ miễn phí, phi lợi nhuận, không thuộc Tổng cục Thuế. Chỉ dùng cho tài khoản và hóa đơn của chính bạn, hoặc của đơn vị đã ủy quyền cho bạn.</p>
+
+  <h4>Chia sẻ cho người khác</h4>
+  <p>Gửi link này. Người nhận tải file ZIP, giải nén rồi double-click <code>TraCuuHoaDon.vbs</code> (Windows, có sẵn Google Chrome).</p>
+  <div class="share-row">
+    <input type="text" id="shareLink" readonly value="https://github.com/madu2116/tra-cuu-hoa-don/releases/latest" aria-label="Link tải bản mới nhất">
+    <button type="button" class="btn btn-primary" id="btnCopyLink">Sao chép</button>
+  </div>
+  <p><a href="https://github.com/madu2116/tra-cuu-hoa-don/releases/latest" target="_blank" rel="noopener">Mở trang tải</a></p>
+
+  <h4>Góp ý, báo lỗi</h4>
+  <p><a href="mailto:lienhe@madu.id.vn">lienhe@madu.id.vn</a></p>
+  <p>Báo lỗi thì hãy mô tả lỗi, có thể gửi kèm nhật ký: bấm "Xem nhật ký chi tiết", rồi "Tải về". Nhật ký có thể chứa MST và số hóa đơn, hãy xem qua trước khi gửi.</p>
+
+  <form method="dialog" class="btn-row"><button class="btn btn-default">Đóng</button></form>
+</dialog>
 
 <script>
 // ═══ Tiện ích chung ════════════════════════════════════════════════════════
@@ -918,6 +950,20 @@ setInterval(async () => {
     }
   } catch (e) { /* app chạy local, lỗi thoáng qua thì bỏ qua */ }
 }, 2000);
+
+// ═══ Hộp Thông tin ═════════════════════════════════════════════════════════
+$('btnInfo').addEventListener('click', () => $('infoDialog').showModal());
+$('infoDialog').addEventListener('click', e => { if (e.target === $('infoDialog')) $('infoDialog').close(); });
+$('btnCopyLink').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText($('shareLink').value);
+    $('btnCopyLink').textContent = 'Đã sao chép';
+  } catch (e) {
+    $('shareLink').select();   // trình duyệt chặn clipboard: bôi sẵn để Ctrl+C
+    $('btnCopyLink').textContent = 'Bấm Ctrl+C';
+  }
+  setTimeout(() => { $('btnCopyLink').textContent = 'Sao chép'; }, 2000);
+});
 
 // ═══ Banner 403 (đóng được, nhớ lựa chọn) ══════════════════════════════════
 $('warn403').hidden = !!store.get('etax_hide_warn403', false);

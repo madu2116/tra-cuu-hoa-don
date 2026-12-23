@@ -24,7 +24,15 @@ DỪNG ỨNG DỤNG:
 
 XEM LOG KHI GẶP LỖI:
 - Không cần mở các thư mục app, runtime, system.
-- Mở file "app.log" trong thư mục này (log của lần chạy gần nhất) và gửi kèm khi báo lỗi.
+- File "app.log" trong thư mục này là log khởi động của lần chạy gần nhất (xem mục GÓP Ý / BÁO LỖI).
+
+GÓP Ý / BÁO LỖI:
+- Gửi mail tới lienhe@madu.id.vn
+- Báo lỗi thì hãy mô tả lỗi, có thể gửi kèm nhật ký:
+    + Lỗi khi tìm kiếm, xuất Excel/PDF: trên trang web bấm "Xem nhật ký chi tiết", rồi "Tải về"
+      (làm ngay khi gặp lỗi, tải lại trang là mất).
+    + Lỗi không mở được ứng dụng: gửi file "app.log" trong thư mục này.
+- Nhật ký có thể chứa MST và số hóa đơn, hãy xem qua và che phần không muốn chia sẻ.
 
 CẬP NHẬT TỰ ĐỘNG:
 - Mỗi lần mở ứng dụng, ứng dụng tự kiểm tra bản mới trên mạng.

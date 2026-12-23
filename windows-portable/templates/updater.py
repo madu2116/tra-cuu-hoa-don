@@ -326,7 +326,7 @@ def main(app_is_running: bool = False):
     else:
         _msgbox(
             "Bản cập nhật này cần 1 dependency không tự cài được (cần biên dịch).\n"
-            "Vui lòng liên hệ người gửi để nhận file portable ZIP mới.\n\n"
+            "Tải file portable ZIP mới tại github.com/madu2116/tra-cuu-hoa-don/releases\n\n"
             "Ứng dụng vẫn chạy bình thường với phiên bản hiện tại.",
             "Tra cứu Hóa đơn — Cần bản đầy đủ",
             _MB_ICONINFO | _MB_TOPMOST,

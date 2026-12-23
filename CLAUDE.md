@@ -121,6 +121,14 @@ Origin: https://hoadondientu.gdt.gov.vn
 
 ## Changelog
 
+### 2026-12-23 (hộp Thông tin)
+
+- `templates/index.html`: nút "Thông tin" ở thanh trên mở hộp có link releases/latest (nút Sao chép) để chia sẻ, mail góp ý, cách gửi nhật ký; dòng cuối trang rút còn mail góp ý.
+
+### 2026-12-23 (thêm mail liên hệ)
+
+- `templates/index.html`, `README.md`, `windows-portable/templates/{README_USER.txt,launcher.py,updater.py}`: thêm địa chỉ lienhe@madu.id.vn để người dùng góp ý (không ghi "hỗ trợ" vì phi lợi nhuận), kèm cách gửi nhật ký. Hộp thoại "cần file ZIP mới" trỏ tới trang releases.
+
 ### 2026-12-23 (giao diện mới + viết lại chữ trên trang)
 
 - `templates/index.html`: cột trái (tài khoản, bộ lọc, nút Tìm kiếm dính đáy), phần phải là danh sách hóa đơn; màn hình trống khi chưa có kết quả; màu mực xanh, dòng tổng kẻ đôi; dưới 980px thì xếp chồng. Không đổi logic JS và id.
