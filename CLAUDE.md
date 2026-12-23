@@ -121,6 +121,12 @@ Origin: https://hoadondientu.gdt.gov.vn
 
 ## Changelog
 
+### 2026-12-23 (giao diện mới + viết lại chữ trên trang)
+
+- `templates/index.html`: cột trái (tài khoản, bộ lọc, nút Tìm kiếm dính đáy), phần phải là danh sách hóa đơn; màn hình trống khi chưa có kết quả; màu mực xanh, dòng tổng kẻ đôi; dưới 980px thì xếp chồng. Không đổi logic JS và id.
+- Chữ: "Phiên đăng nhập" → "Tài khoản GDT"/"kết nối", bỏ bớt "Bookmarklet", cảnh báo ngắn lại. Tên trường giữ như cổng GDT.
+- Vòng 2: cột "Tổng thanh toán" ghim bên phải (bỏ ghim dưới 980px); CCCD/mẫu số/số/ký hiệu/ủy nhiệm gom vào "Lọc thêm", đang lọc thì hiện "(đang lọc N ô)"; khối tài khoản gọn; sửa lỗi console sau "Tắt ứng dụng".
+
 ### 2026-12-23 (gói portable gọn hơn, bỏ script dev)
 
 - Gói zip: ngoài cùng chỉ còn `TraCuuHoaDon.vbs`, `README_USER.txt`, `app/`, `runtime/`, `system/`. `launcher.py`, `updater.py`, `update.ini`, `update_state.json` chuyển vào `system/`. Chưa máy nào cài v2.0 nên không giữ tương thích bố trí cũ.

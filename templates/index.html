@@ -5,30 +5,32 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tra cứu Hóa đơn Điện tử</title>
 <style>
-/* ── Design tokens ── */
+/* ── Sổ hóa đơn: giấy trắng, mực xanh; đỏ chỉ dành cho lỗi và hóa đơn hủy ── */
 :root {
-  --brand: #9a1f1f;
-  --brand-dark: #7a1717;
-  --brand-light: #fdf3f3;
-  --brand-ring: rgba(154,31,31,.18);
-  --ink: #2b2d33;
-  --ink-2: #4b4d54;
-  --muted: #5f636b;
-  --placeholder: #868a93;
-  --border: #e2e4e9;
-  --border-strong: #c7cad1;
-  --bg: #f3f4f7;
-  --ok: #1d6b29;     --ok-bg: #e3f3e6;
-  --warn: #7a5200;   --warn-bg: #fff6df;  --warn-border: #f0d68f;
-  --err: #a31c27;    --err-bg: #fbe3e5;
-  --radius: 10px;
-  --radius-sm: 7px;
-  --shadow: 0 1px 2px rgba(20,20,30,.04), 0 6px 18px rgba(20,20,30,.06);
+  --brand: #1d4e96;
+  --brand-dark: #153a72;
+  --brand-light: #edf3fb;
+  --brand-ring: rgba(29,78,150,.22);
+  --ink: #152238;
+  --ink-2: #38475f;
+  --muted: #5b6980;
+  --placeholder: #7d899c;
+  --rule: #e3e8ef;
+  --border: #d3dae5;
+  --border-strong: #aab5c6;
+  --bg: #eef1f5;
+  --ok: #17603f;     --ok-bg: #e2f2e9;
+  --warn: #6f4a00;   --warn-bg: #fdf3d8;  --warn-border: #ead08a;
+  --err: #a61b29;    --err-bg: #fbe6e8;
+  --radius: 8px;
+  --radius-sm: 6px;
+  --pop: 0 10px 30px rgba(21,34,56,.16);
+  --top: 60px;
+  --rail: 366px;
 }
 
-/* ── Reset & Base ── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-body { font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+body { font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
        background: var(--bg); color: var(--ink); font-size: 14px; line-height: 1.5; }
 .icon { width: 16px; height: 16px; flex-shrink: 0; vertical-align: -3px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -36,149 +38,163 @@ body { font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Arial, sans-s
 :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 a { color: var(--brand); }
 
-/* ── Header ── */
-header { background: linear-gradient(135deg, var(--brand) 0%, var(--brand-dark) 100%);
-         color: #fff; padding: 14px 28px;
-         display: flex; align-items: center; gap: 16px; justify-content: space-between;
-         box-shadow: 0 2px 10px rgba(122,23,23,.25); }
-.header-title { font-size: 18px; font-weight: 700; letter-spacing: .2px; line-height: 1.3; }
-.header-sub   { font-size: 12.5px; opacity: .85; margin-top: 2px; }
-.header-right { display: flex; align-items: center; gap: 10px; }
-.hdr-chip { display: inline-flex; align-items: center; gap: 7px; background: rgba(255,255,255,.14);
-            border: 1px solid rgba(255,255,255,.35); border-radius: 999px; padding: 5px 12px;
-            font-size: 12.5px; white-space: nowrap; }
-.hdr-chip .dot { width: 8px; height: 8px; border-radius: 50%; background: #7ee08a; }
-.hdr-chip.expired .dot { background: #ffb3b3; }
-.btn-shutdown { display: inline-flex; align-items: center; gap: 6px; background: rgba(255,255,255,.14); color: #fff;
-                border: 1px solid rgba(255,255,255,.45); border-radius: var(--radius-sm);
-                padding: 7px 12px; font-size: 13px; cursor: pointer; white-space: nowrap;
-                transition: background .15s; font-family: inherit; }
-.btn-shutdown:hover { background: rgba(255,255,255,.28); }
+/* ── Thanh trên ── */
+header { position: sticky; top: 0; z-index: 30; height: var(--top); background: var(--ink); color: #fff;
+         padding: 0 20px; display: flex; align-items: center; gap: 16px; justify-content: space-between; }
+header :focus-visible { outline-color: #fff; }
+.header-title { font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; font-size: 18px; font-weight: 650; line-height: 1.25; }
+.header-sub   { font-size: 12px; color: #b9c6dc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+header > div:first-child { min-width: 0; }
+.header-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.hdr-chip { display: inline-flex; align-items: center; gap: 7px; background: rgba(255,255,255,.1);
+            border-radius: var(--radius-sm); padding: 6px 12px; font-size: 12.5px; white-space: nowrap; }
+.hdr-chip .dot { width: 8px; height: 8px; border-radius: 50%; background: #5fd08f; }
+.hdr-chip.expired .dot { background: #ff8d96; }
+.btn-shutdown { display: inline-flex; align-items: center; gap: 6px; background: none; color: #fff;
+                border: 1px solid rgba(255,255,255,.3); border-radius: var(--radius-sm); padding: 6px 12px;
+                font-size: 13px; cursor: pointer; white-space: nowrap; font-family: inherit; }
+.btn-shutdown:hover { background: rgba(255,255,255,.12); }
 
-/* ── Layout ── */
-.container { max-width: 1440px; margin: 0 auto; padding: 20px 24px 48px; }
+/* ── Bố cục: cột lọc bên trái, sổ hóa đơn bên phải ── */
+.container { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); align-items: start; }
+.rail { position: sticky; top: var(--top); height: calc(100vh - var(--top)); overflow-y: auto;
+        background: #fff; border-right: 1px solid var(--border); }
+.stage { padding: 16px 20px 32px; min-width: 0; }
 
-/* ── Card ── */
-.card { background: #fff; border-radius: var(--radius); box-shadow: var(--shadow);
-        border: 1px solid var(--border); margin-bottom: 18px; }
-.card-head { padding: 12px 20px; border-bottom: 1px solid var(--border);
-             display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.card-title { font-weight: 700; font-size: 14.5px; color: var(--ink); display: flex; align-items: center; gap: 10px; }
-.step { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px;
-        border-radius: 50%; background: var(--brand); color: #fff; font-size: 12px; font-weight: 700; }
-.card-body { padding: 18px 20px; }
+.rail .card { border-bottom: 1px solid var(--border); }
+.rail .card-head { padding: 16px 20px 0; }
+.rail .card-body { padding: 12px 20px 16px; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.card-title { font-weight: 650; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+.step { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px;
+        border: 1.5px solid var(--brand); border-radius: 50%; color: var(--brand); font-size: 11.5px; font-weight: 700; }
+.stage .card { background: #fff; border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 14px; }
+.stage .card-head { padding: 14px 18px 0; }
+.stage .card-body { padding: 14px 18px 16px; }
 
-/* ── Tabs (segmented control) ── */
-.tabs { display: flex; gap: 4px; background: #eef0f3; border: 1px solid var(--border);
-        border-radius: var(--radius-sm); padding: 4px; }
-.tab-btn { flex: 1; padding: 9px 18px; cursor: pointer; font-size: 13.5px; font-weight: 500; font-family: inherit;
-           border: none; background: none; color: var(--muted); border-radius: 6px; transition: all .15s; }
-.tab-btn[aria-selected="true"] { color: #fff; background: var(--brand); font-weight: 600;
-                                  box-shadow: 0 2px 6px rgba(122,23,23,.35); }
-.tab-btn:hover:not([aria-selected="true"]) { color: var(--brand); background: #fff; }
-.tabs.sub { background: #fff; padding: 3px; }
-.tabs.sub .tab-btn { padding: 7px 14px; font-size: 13px; }
-.tabs.sub .tab-btn[aria-selected="true"] { background: var(--brand-light); color: var(--brand-dark);
-                                            box-shadow: inset 0 0 0 1.5px var(--brand); }
-.type-row { display: flex; align-items: center; gap: 14px; margin: 14px 0 4px; flex-wrap: wrap; }
+/* Màn hình trống khi chưa có kết quả */
+.empty { border: 1.5px dashed var(--border-strong); border-radius: var(--radius); padding: 56px 24px; text-align: center; }
+.empty h2 { font-size: 20px; font-weight: 650; margin-bottom: 6px; }
+.empty p { color: var(--muted); max-width: 46ch; margin: 0 auto; }
+.stage:has(#resultsCard:not([hidden])) .empty, .stage:has(#statusCard:not([hidden])) .empty { display: none; }
+
+/* ── Tabs ── */
+.tabs { display: flex; gap: 2px; background: var(--bg); border-radius: var(--radius-sm); padding: 3px; }
+.tab-btn { flex: 1; padding: 7px 8px; cursor: pointer; font-size: 13px; font-weight: 500; font-family: inherit;
+           line-height: 1.35; border: none; background: none; color: var(--muted); border-radius: 4px; }
+.tab-btn:hover:not([aria-selected="true"]) { color: var(--ink); background: rgba(255,255,255,.6); }
+.tab-btn[aria-selected="true"] { background: #fff; color: var(--brand-dark); font-weight: 650;
+                                  box-shadow: 0 1px 3px rgba(21,34,56,.18); }
+.type-row { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
 .type-row > .label { font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
-.type-row .tabs { flex: 0 1 560px; }
 .hint { font-size: 12.5px; color: var(--muted); }
+.hint:empty { display: none; }
 .hint.warn { color: var(--warn); }
 .hint.err { color: var(--err); }
 
-/* ── Form Grid ── */
-.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 28px; margin-top: 16px; }
-.form-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+/* ── Form ── */
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; margin-top: 14px; }
+.form-group { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.form-group:has(#fTuNgayTxt), .form-group:has(#fTthai), .form-group:has(#fTtxly), .form-group:has(#fNmmst),
+.form-group:has(#username), .form-group:has(#password) { grid-column: 1 / -1; }
 .form-group label, .form-group .label { font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
-.req { color: #c62828; margin-left: 2px; }
+.req { color: var(--err); margin-left: 2px; }
 
-.date-range { display: flex; align-items: stretch; gap: 8px; }
+.date-range { display: flex; align-items: center; gap: 6px; }
 .date-field { position: relative; flex: 1; min-width: 0; }
-.date-field input[type=text] { padding-right: 40px; font-variant-numeric: tabular-nums; }
-.cal-btn { position: absolute; right: 4px; top: 4px; width: 30px; height: 30px; border: none; background: none;
-           border-radius: 5px; color: var(--muted); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.date-field input[type=text] { padding-right: 34px; font-variant-numeric: tabular-nums; }
+.cal-btn { position: absolute; right: 3px; top: 4px; width: 28px; height: 28px; border: none; background: none;
+           border-radius: 4px; color: var(--muted); cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .cal-btn:hover { background: var(--brand-light); color: var(--brand); }
 /* Ô date gốc chỉ để mở lịch (showPicker) — hiển thị luôn dd/mm/yyyy bất kể ngôn ngữ trình duyệt */
 .native-date { position: absolute; right: 0; bottom: 0; width: 1px !important; height: 1px !important; padding: 0 !important;
                border: 0 !important; opacity: 0; pointer-events: none; }
-.date-range .arrow { color: var(--muted); display: flex; align-items: center; }
-.quick-dates { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
-.chip-btn { border: 1px solid var(--border); background: #fff; color: var(--ink-2); border-radius: 999px;
-            padding: 3px 11px; font-size: 12px; cursor: pointer; font-family: inherit; }
-.chip-btn:hover { border-color: var(--brand); color: var(--brand); }
+.date-range .arrow { color: var(--muted); }
+.quick-dates { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.chip-btn { border: none; background: var(--brand-light); color: var(--brand-dark); border-radius: 4px;
+            padding: 3px 9px; font-size: 12px; cursor: pointer; font-family: inherit; }
+.chip-btn:hover { background: #dbe8f8; }
 
-/* ── Inputs ── */
 input[type=text], input[type=password], input[type=date], input[type=search], input[type=number], select {
-  width: 100%; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm);
-  font-size: 13.5px; color: var(--ink); background: #fff; height: 38px; font-family: inherit;
-  transition: border-color .15s, box-shadow .15s;
-}
+  width: 100%; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+  font-size: 13.5px; color: var(--ink); background: #fff; height: 36px; font-family: inherit; }
 input[type=date] { color-scheme: light; }
 select { cursor: pointer; appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat; background-position: right 10px center; padding-right: 32px; }
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235b6980' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 9px center; padding-right: 30px; }
 input:hover, select:hover { border-color: var(--border-strong); }
 input:focus, select:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-ring); }
-input[aria-invalid="true"] { border-color: #d32f2f; }
+input[aria-invalid="true"] { border-color: var(--err); }
 input::placeholder { color: var(--placeholder); }
-
-.checkbox-row { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+.checkbox-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
 .checkbox-row input { width: 16px; height: 16px; cursor: pointer; accent-color: var(--brand); }
 .checkbox-row label { font-size: 13px; cursor: pointer; }
 
-/* ── Buttons ── */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-       padding: 0 18px; height: 38px; border: 1px solid transparent; border-radius: var(--radius-sm);
-       font-size: 13.5px; font-weight: 600; cursor: pointer; white-space: nowrap; font-family: inherit;
-       transition: background .15s, opacity .15s, border-color .15s, color .15s; text-decoration: none; }
-.btn:disabled { opacity: .45; cursor: not-allowed; }
+/* ── Nút ── */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 14px; height: 36px;
+       border: 1px solid transparent; border-radius: var(--radius-sm); font-size: 13.5px; font-weight: 600;
+       cursor: pointer; white-space: nowrap; font-family: inherit; text-decoration: none; }
+.btn:disabled { opacity: .42; cursor: not-allowed; }
 .btn-primary { background: var(--brand); color: #fff; }
 .btn-primary:hover:not(:disabled) { background: var(--brand-dark); }
 .btn-default { background: #fff; color: var(--ink); border-color: var(--border); }
 .btn-default:hover:not(:disabled) { border-color: var(--brand); color: var(--brand); }
-.btn-success { background: #2e7d32; color: #fff; }
-.btn-success:hover:not(:disabled) { background: #266b29; }
-.btn-danger { background: #c62828; color: #fff; }
-.btn-danger:hover:not(:disabled) { background: #a31c1c; }
-.btn-sm { height: 32px; padding: 0 12px; font-size: 12.5px; }
-.btn-link { background: none; border: none; color: var(--brand); padding: 0; height: auto; font-weight: 600; }
+.btn-success { background: var(--ok); color: #fff; }
+.btn-success:hover:not(:disabled) { background: #104a30; }
+.btn-danger { background: var(--err); color: #fff; }
+.btn-danger:hover:not(:disabled) { background: #86131f; }
+.btn-sm { height: 30px; padding: 0 10px; font-size: 12.5px; }
+.btn-link { background: none; border: none; color: var(--brand); padding: 0; height: auto; }
 .btn-link:hover { text-decoration: underline; }
-.btn-row { display: flex; align-items: center; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+.btn-row { display: flex; align-items: center; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
 
-/* ── Banner ── */
-.banner { display: flex; align-items: flex-start; gap: 10px; border-radius: var(--radius-sm);
-          padding: 10px 12px 10px 14px; margin-bottom: 16px; font-size: 13px; }
+/* Nút Tìm kiếm luôn nằm trong tầm tay ở đáy cột lọc */
+#searchForm > .btn-row { position: sticky; bottom: 0; background: #fff; margin: 12px -20px -16px; padding: 12px 20px;
+                         border-top: 1px solid var(--rule); }
+#btnSearch { flex: 1; height: 40px; }
+#btnReset { height: 40px; }
+#searchHint { width: 100%; }
+
+.more { margin-top: 12px; }
+.more-count { color: var(--warn); }
+.more > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--brand); padding: 4px 0; }
+.more .form-grid { margin-top: 8px; }
+
+/* ── Cảnh báo ── */
+.banner { display: flex; align-items: flex-start; gap: 10px; border-radius: var(--radius-sm); padding: 10px 12px;
+          margin-bottom: 14px; font-size: 13px; }
 .banner.warn { background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn); }
 .banner .grow { flex: 1; }
-.icon-btn { background: none; border: none; color: inherit; cursor: pointer; padding: 2px; border-radius: 4px;
-            display: inline-flex; opacity: .7; }
-.icon-btn:hover { opacity: 1; background: rgba(0,0,0,.06); }
+.icon-btn { background: none; border: none; color: inherit; cursor: pointer; padding: 2px; border-radius: 4px; display: inline-flex; }
+.icon-btn:hover { background: rgba(0,0,0,.07); }
 
-/* ── Session card ── */
-.session-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.session-row select { width: auto; min-width: 280px; max-width: 460px; }
-.session-status { margin-top: 10px; font-size: 13px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+/* ── Phiên đăng nhập ── */
+.session-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.session-row label { width: 100%; }
+.session-row select { width: 100%; min-width: 0; }
+.session-status { margin-top: 8px; font-size: 13px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 1px 9px; border-radius: 4px; font-size: 12px; font-weight: 600; }
 .pill.ok { background: var(--ok-bg); color: var(--ok); }
 .pill.err { background: var(--err-bg); color: var(--err); }
-.pill.idle { background: #eceef1; color: #5b5e66; }
-.bm-help { margin-top: 14px; border: 1px solid #f0d4d4; background: var(--brand-light); border-radius: var(--radius-sm); }
-.bm-help > summary { cursor: pointer; padding: 10px 14px; font-weight: 600; font-size: 13.5px; list-style: none;
+.pill.idle { background: var(--bg); color: var(--muted); }
+.bm-help { margin-top: 10px; background: var(--brand-light); border-radius: var(--radius-sm); }
+.bm-help > summary { cursor: pointer; padding: 9px 12px; font-weight: 600; font-size: 13px; list-style: none;
                      display: flex; align-items: center; gap: 8px; }
 .bm-help > summary::-webkit-details-marker { display: none; }
-.bm-help > summary::before { content: "▸"; color: var(--brand); transition: transform .15s; }
+.bm-help > summary::before { content: "▸"; color: var(--brand); }
 .bm-help[open] > summary::before { transform: rotate(90deg); }
-.bm-body { padding: 0 16px 14px 32px; }
-.bm-body ol { margin: 0 0 12px 18px; font-size: 13px; line-height: 1.75; }
-.bm-body code { background: #fff; border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; font-size: 12.5px; }
+.bm-body { padding: 0 12px 12px; }
+.bm-body ol { margin: 0 0 12px 18px; font-size: 13px; line-height: 1.6; }
+.bm-body li + li { margin-top: 4px; }
+.bm-body .btn { width: 100%; cursor: grab; }
+.bm-body code { background: #fff; border-radius: 3px; padding: 0 4px; font-size: 12px; overflow-wrap: anywhere; }
 
-/* ── Status / progress ── */
+/* ── Trạng thái / tiến độ / nhật ký ── */
 .status-line { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.status-badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px; border-radius: 999px;
-                font-size: 12px; font-weight: 700; letter-spacing: .2px; white-space: nowrap; }
-.s-idle    { background: #eceef1; color: #5b5e66; }
-.s-running { background: #fff3cd; color: #7a5600; }
+.status-badge { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 4px;
+                font-size: 12px; font-weight: 700; white-space: nowrap; }
+.s-idle    { background: var(--bg); color: var(--muted); }
+.s-running { background: var(--warn-bg); color: var(--warn); }
 .s-done    { background: var(--ok-bg); color: var(--ok); }
 .s-warn    { background: var(--warn-bg); color: var(--warn); }
 .s-error   { background: var(--err-bg); color: var(--err); }
@@ -186,93 +202,103 @@ input::placeholder { color: var(--placeholder); }
 .spinner { width: 12px; height: 12px; border: 2px solid currentColor; border-right-color: transparent;
            border-radius: 50%; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.progress-wrap { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
-.progress { flex: 1; height: 10px; background: #eceef1; border-radius: 999px; overflow: hidden; }
-.progress > div { height: 100%; width: 0; background: var(--brand); border-radius: 999px; transition: width .25s; }
-.progress.ok > div { background: #2e7d32; }
+.progress-wrap { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.progress { flex: 1; height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; }
+.progress > div { height: 100%; width: 0; background: var(--brand); transition: width .25s; }
+.progress.ok > div { background: var(--ok); }
 .progress-text { font-size: 12.5px; color: var(--muted); min-width: 190px; text-align: right; font-variant-numeric: tabular-nums; }
-.log-panel { margin-top: 12px; }
+.log-panel { margin-top: 10px; }
 .log-actions { display: flex; justify-content: flex-end; gap: 6px; margin-bottom: 6px; }
-.log-wrap { background: #1a1b26; border-radius: var(--radius-sm); height: 220px; overflow-y: auto; padding: 12px 16px;
-            font-family: Consolas, "Courier New", monospace; font-size: 12px; line-height: 1.75; color: #b8e8b9; }
-.log-wrap .l-err  { color: #ff8b8b; }
-.log-wrap .l-done { color: #ffd27a; font-weight: bold; }
-.log-wrap .l-warn { color: #f5b04a; }
+.log-wrap { background: var(--ink); border-radius: var(--radius-sm); height: 220px; overflow-y: auto; padding: 12px 14px;
+            font-family: Consolas, "Courier New", monospace; font-size: 12px; line-height: 1.7; color: #d5deec; }
+.log-wrap .l-err  { color: #ff9aa2; }
+.log-wrap .l-done { color: #8fe0b3; font-weight: bold; }
+.log-wrap .l-warn { color: #f2c063; }
 
-/* ── Results ── */
+/* ── Kết quả ── */
 .results-meta { font-size: 13px; color: var(--muted); }
 .results-meta strong { color: var(--ink); }
 .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
-.toolbar .filter { position: relative; flex: 1 1 280px; max-width: 420px; }
+.toolbar .filter { position: relative; flex: 1 1 240px; max-width: 400px; }
 .toolbar .filter input { padding-left: 34px; }
-.toolbar .filter .icon { position: absolute; left: 11px; top: 11px; color: var(--muted); }
+.toolbar .filter .icon { position: absolute; left: 11px; top: 10px; color: var(--muted); }
 .toolbar .spacer { flex: 1; }
 .toolbar select { width: auto; }
 .result-count { font-size: 13px; color: var(--muted); }
-.result-count strong { color: var(--brand); font-size: 14.5px; }
-
+.result-count strong { color: var(--ink); font-size: 16px; }
 .popover-wrap { position: relative; }
 .popover { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; background: #fff; border: 1px solid var(--border);
-           border-radius: var(--radius-sm); box-shadow: var(--shadow); padding: 8px; width: 250px; max-height: 360px; overflow-y: auto; }
+           border-radius: var(--radius-sm); box-shadow: var(--pop); padding: 6px; width: 260px; max-height: 360px; overflow-y: auto; }
 .popover label { display: flex; align-items: center; gap: 8px; padding: 5px 6px; font-size: 13px; border-radius: 4px; cursor: pointer; }
-.popover label:hover { background: #f5f6f8; }
+.popover label:hover { background: var(--brand-light); }
 .popover input { accent-color: var(--brand); }
-.popover .pop-foot { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 6px; text-align: right; }
+.popover .pop-foot { border-top: 1px solid var(--rule); margin-top: 6px; padding-top: 6px; text-align: right; }
 
-.table-wrap { overflow: auto; max-height: 70vh; border: 1px solid var(--border); border-radius: var(--radius-sm); }
-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12.5px; }
-thead th { background: var(--brand-light); color: var(--brand-dark); padding: 9px 10px; text-align: left;
-           font-weight: 700; position: sticky; top: 0; z-index: 2; border-bottom: 1px solid var(--border);
-           white-space: nowrap; vertical-align: bottom; }
+.table-wrap { overflow: auto; max-height: calc(100vh - var(--top) - 290px); min-height: 240px; border-block: 1px solid var(--border); }
+table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+thead th { background: #f5f7fa; color: var(--ink-2); padding: 8px 10px; text-align: left; font-weight: 650; position: sticky;
+           top: 0; z-index: 2; border-bottom: 1.5px solid var(--border-strong); white-space: nowrap; vertical-align: bottom; }
 thead th.sortable { cursor: pointer; user-select: none; }
-thead th.sortable:hover { background: #f8e4e4; }
+thead th.sortable:hover { background: var(--brand-light); color: var(--brand-dark); }
 thead th .sort-ind { display: inline-block; width: 10px; margin-left: 4px; color: var(--brand); font-size: 10px; }
-tbody td { padding: 8px 10px; border-bottom: 1px solid #eef0f3; vertical-align: top; background: #fff; white-space: nowrap; }
-tbody tr:nth-child(even) td { background: #fafbfc; }
+tbody td { padding: 9px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; background: #fff; white-space: nowrap; }
 tbody tr:hover td { background: var(--brand-light); }
-td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-td.wrap { white-space: normal; min-width: 200px; max-width: 280px; }
+td.num, th.num { text-align: right; }
+td.wrap { white-space: normal; min-width: 260px; max-width: 320px; }
 td.wrap-sm { white-space: normal; min-width: 140px; max-width: 200px; }
 th.sticky, td.sticky { position: sticky; z-index: 1; }
 thead th.sticky { z-index: 3; }
-th.sticky.last, td.sticky.last { box-shadow: 1px 0 0 var(--border), 4px 0 6px -4px rgba(0,0,0,.12); }
-tr.void td { color: #8a8d94; }
-tr.void td.money { text-decoration: line-through; }
-tfoot td { position: sticky; bottom: 0; background: #f6f7f9; font-weight: 700; padding: 9px 10px;
-           border-top: 2px solid var(--border); white-space: nowrap; z-index: 1; }
+th.sticky.last, td.sticky.last { border-right: 1px solid var(--border-strong); }
+tr.void td { color: var(--muted); }
+tr.void td.money { text-decoration: line-through; text-decoration-color: var(--err); }
+th.end, td.end { position: sticky; right: 0; border-left: 1px solid var(--border-strong); font-weight: 700; }
+thead th.end { z-index: 3; }
+td.end { z-index: 1; }
+/* Dòng tổng kẻ đôi như sổ kế toán */
+tfoot td { position: sticky; bottom: 0; background: #fff; font-weight: 700; padding: 9px 10px;
+           border-top: 3px double var(--ink); white-space: nowrap; z-index: 1; }
 tfoot td.sticky { z-index: 2; }
-.no-data { text-align: center !important; color: var(--muted); padding: 36px !important; white-space: normal !important; }
-.totals-note { font-size: 12.5px; color: var(--muted); margin-top: 8px; }
-.totals-note strong { color: var(--ink); font-variant-numeric: tabular-nums; }
-
-.pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; flex-wrap: wrap; }
+.no-data { text-align: center !important; color: var(--muted); padding: 40px !important; white-space: normal !important; }
+.totals-note { font-size: 13px; color: var(--muted); margin-top: 10px; text-align: right; }
+.totals-note strong { color: var(--ink); font-size: 16px; }
+.pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
 .pager { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
-.pager input { width: 64px; height: 32px; text-align: center; padding: 4px 6px; }
-.btn-page { width: 32px; height: 32px; padding: 0; }
+.pager input { width: 60px; height: 30px; text-align: center; padding: 3px 6px; }
+.btn-page { width: 30px; height: 30px; padding: 0; }
 
-/* ── Dialogs ── */
-.overlay { position: fixed; inset: 0; background: rgba(20,20,30,.45); display: none;
-           align-items: center; justify-content: center; z-index: 100; padding: 16px; }
+/* ── Hộp thoại + thông báo ── */
+.overlay { position: fixed; inset: 0; background: rgba(21,34,56,.5); display: none; align-items: center;
+           justify-content: center; z-index: 100; padding: 16px; }
 .overlay.show { display: flex; }
-.dialog { background: #fff; border-radius: var(--radius); box-shadow: 0 10px 40px rgba(0,0,0,.25);
-          padding: 20px 22px; width: 100%; max-width: 400px; }
-.dialog h3 { font-size: 15.5px; margin-bottom: 8px; color: var(--ink); }
+.dialog { background: #fff; border-radius: var(--radius); box-shadow: var(--pop); padding: 20px 22px; width: 100%; max-width: 400px; }
+.dialog h3 { font-size: 16px; margin-bottom: 8px; }
 .dialog .dlg-msg { font-size: 13.5px; color: var(--ink-2); margin-bottom: 18px; white-space: pre-line; }
 .dialog .btn-row { margin-top: 0; justify-content: flex-end; }
 .captcha-img-row { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
 .captcha-img-row img { width: 200px; height: 40px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #fff; }
 #captchaInput { text-transform: uppercase; letter-spacing: 2px; margin-bottom: 6px; }
 #captchaMsg.err { color: var(--err); }
-
-/* ── Toast ── */
 .toasts { position: fixed; right: 20px; bottom: 20px; display: flex; flex-direction: column; gap: 8px; z-index: 200; }
-.toast { background: #2b2d33; color: #fff; padding: 10px 14px; border-radius: var(--radius-sm); font-size: 13px;
-         box-shadow: 0 6px 18px rgba(0,0,0,.2); max-width: 380px; display: flex; gap: 8px; align-items: flex-start;
-         animation: toastIn .18s ease-out; }
-.toast.ok { background: #1f5e27; }
-.toast.err { background: #8e1b24; }
-.toast.warn { background: #7a5200; }
+.toast { background: var(--ink); color: #fff; padding: 10px 14px; border-radius: var(--radius-sm); font-size: 13px;
+         box-shadow: var(--pop); max-width: 380px; display: flex; gap: 8px; align-items: flex-start; animation: toastIn .18s ease-out; }
+.toast.ok { background: var(--ok); }
+.toast.err { background: var(--err); }
+.toast.warn { background: var(--warn); }
 @keyframes toastIn { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ── Màn hình hẹp: xếp chồng ── */
+@media (max-width: 980px) {
+  .container { grid-template-columns: minmax(0, 1fr); }
+  .rail { position: static; height: auto; border-right: none; }
+  .stage { padding: 12px; }
+  .header-sub, .hdr-chip { display: none; }
+  .table-wrap { max-height: 70vh; }
+  /* Màn hình hẹp: cột ghim che mất bảng, để cuộn tự do */
+  th.sticky, td.sticky, th.end, td.end { position: static; }
+  thead th.sticky, thead th.end { position: sticky; left: auto !important; right: auto; }
+  tfoot td.sticky, tfoot td.end { position: sticky; left: auto !important; right: auto; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation-duration: 0s !important; transition: none !important; } }
 </style>
 </head>
 <body>
@@ -330,7 +356,7 @@ tfoot td.sticky { z-index: 2; }
 <header>
   <div>
     <div class="header-title">Tra cứu Hóa đơn Điện tử</div>
-    <div class="header-sub">Công cụ tra cứu &amp; xuất hóa đơn từ hoadondientu.gdt.gov.vn (không phải trang của Tổng cục Thuế)</div>
+    <div class="header-sub">Công cụ không chính thức, chạy trên máy bạn. Dữ liệu lấy từ hoadondientu.gdt.gov.vn</div>
   </div>
   <div class="header-right">
     <span class="hdr-chip" id="hdrSession" hidden><span class="dot"></span><span id="hdrSessionText"></span></span>
@@ -342,54 +368,43 @@ tfoot td.sticky { z-index: 2; }
 
 <main class="container">
 
-  <!-- Cảnh báo: tránh đổi tài khoản liên tục (đóng được, nhớ lựa chọn) -->
-  <div class="banner warn" id="warn403" role="note" hidden>
-    <svg class="icon" style="margin-top:2px"><use href="#i-warn"/></svg>
-    <span class="grow">
-      <strong>Lưu ý:</strong> không đổi qua lại nhiều tài khoản khác nhau liên tục trong thời gian ngắn —
-      hệ thống Tổng cục Thuế có thể tạm chặn truy cập (lỗi 403). Nếu cần đổi tài khoản, hãy giãn cách thời gian giữa các lần đăng nhập.
-    </span>
-    <button class="icon-btn" id="btnHideWarn" title="Đã hiểu, ẩn cảnh báo này" aria-label="Ẩn cảnh báo">
-      <svg class="icon"><use href="#i-x"/></svg>
-    </button>
-  </div>
-
+  <div class="rail">
   <!-- ① Phiên đăng nhập -->
   <section class="card" id="sessionCard" aria-labelledby="sessionTitle">
     <div class="card-head">
-      <div class="card-title" id="sessionTitle"><span class="step">1</span> Phiên đăng nhập GDT</div>
+      <div class="card-title" id="sessionTitle"><span class="step">1</span> Tài khoản GDT</div>
     </div>
     <div class="card-body">
       <div id="sessionActive" hidden>
         <div class="session-row">
           <label for="accountSelect" class="label" style="font-size:12.5px;font-weight:600;color:var(--ink-2)">Tài khoản đang dùng</label>
           <select id="accountSelect"></select>
-          <button type="button" class="btn btn-default btn-sm" id="btnRemoveAccount">Xoá tài khoản này</button>
+          <button type="button" class="btn btn-default btn-sm" id="btnRemoveAccount">Xoá</button>
           <button type="button" class="btn btn-default btn-sm" id="btnAddAccount">
-            <svg class="icon"><use href="#i-plus"/></svg> Thêm / làm mới phiên
+            <svg class="icon"><use href="#i-plus"/></svg> Kết nối thêm
           </button>
         </div>
         <div class="session-status" id="sessionStatus" aria-live="polite"></div>
       </div>
       <div id="sessionEmpty" hidden>
         <div class="session-status" style="margin-top:0">
-          <span class="pill idle">Chưa có phiên</span>
-          <span>Làm theo 3 bước bên dưới để app nhận phiên đăng nhập GDT của bạn.</span>
+          <span class="pill idle">Chưa kết nối</span>
+          <span>Làm 3 bước bên dưới để kết nối.</span>
         </div>
       </div>
 
       <details class="bm-help" id="bmHelp">
-        <summary>Cách thêm tài khoản bằng Bookmarklet</summary>
+        <summary>Cách kết nối tài khoản</summary>
         <div class="bm-body">
           <ol>
             <li><strong>Kéo</strong> (không bấm) nút bên dưới thả vào thanh Bookmark của trình duyệt — chỉ cần làm 1 lần.</li>
             <li>Mở tab mới, vào <code>hoadondientu.gdt.gov.vn</code>, đăng nhập bình thường như mọi khi.</li>
-            <li>Bấm vào bookmark vừa tạo, rồi quay lại tab này — app tự nhận phiên trong vài giây.</li>
+            <li>Bấm vào bookmark vừa tạo, rồi quay lại tab này — ứng dụng tự nhận đăng nhập trong vài giây.</li>
           </ol>
           <a id="bookmarkletLink" href="javascript:void(0)" class="btn btn-primary" onclick="return false;" title="Kéo nút này lên thanh Bookmark">
             <svg class="icon"><use href="#i-bookmark"/></svg> Gửi phiên đăng nhập GDT
           </a>
-          <div class="hint" id="captureStatus" style="margin-top:10px" aria-live="polite">Đang chờ bookmarklet…</div>
+          <div class="hint" id="captureStatus" style="margin-top:10px" aria-live="polite">Đang chờ bạn bấm bookmark…</div>
         </div>
       </details>
 
@@ -418,7 +433,7 @@ tfoot td.sticky { z-index: 2; }
   <!-- ② Tra cứu -->
   <section class="card" aria-labelledby="searchTitle">
     <div class="card-head">
-      <div class="card-title" id="searchTitle"><span class="step">2</span> Tra cứu hóa đơn</div>
+      <div class="card-title" id="searchTitle"><span class="step">2</span> Tìm hóa đơn</div>
     </div>
     <form class="card-body" id="searchForm" novalidate>
       <div class="tabs" role="tablist" aria-label="Chiều hóa đơn" data-group="tab">
@@ -482,9 +497,14 @@ tfoot td.sticky { z-index: 2; }
           <select id="fTtxly"></select>
         </div>
 
+      </div>
+
+      <details class="more" id="moreFilters">
+        <summary>Lọc thêm: số, ký hiệu hóa đơn, CCCD… <span class="more-count" id="moreCount"></span></summary>
+        <div class="form-grid">
         <div class="form-group">
           <label for="fNmcccd">CCCD người mua</label>
-          <input id="fNmcccd" type="text" placeholder="Nhập CCCD người mua" inputmode="numeric">
+          <input id="fNmcccd" type="text" placeholder="Số CCCD" inputmode="numeric">
         </div>
         <div class="form-group">
           <label for="fKhmshdon">Ký hiệu mẫu số hóa đơn</label>
@@ -502,24 +522,38 @@ tfoot td.sticky { z-index: 2; }
         </div>
         <div class="form-group">
           <label for="fKhhdon">Ký hiệu hóa đơn</label>
-          <input id="fKhhdon" type="text" placeholder="Ví dụ C21TAA hoặc K21TAA">
+          <input id="fKhhdon" type="text" placeholder="VD: C26TAA">
         </div>
-      </div>
-
+        </div>
       <div class="checkbox-row">
         <input type="checkbox" id="fUyNhiem">
         <label for="fUyNhiem">Hóa đơn ủy nhiệm</label>
       </div>
+      </details>
 
       <div class="btn-row">
         <button type="submit" class="btn btn-primary" id="btnSearch" disabled aria-describedby="searchHint">
           <svg class="icon"><use href="#i-search"/></svg> Tìm kiếm
         </button>
-        <button type="button" class="btn btn-default" id="btnReset" title="Đưa các ô lọc về mặc định (giữ nguyên kết quả đang có)">Đặt lại bộ lọc</button>
+        <button type="button" class="btn btn-default" id="btnReset" title="Đưa các ô lọc về mặc định (giữ nguyên kết quả đang có)">Đặt lại</button>
         <span class="hint warn" id="searchHint"></span>
       </div>
     </form>
   </section>
+
+  </div>
+
+  <div class="stage">
+  <!-- Cảnh báo: tránh đổi tài khoản liên tục (đóng được, nhớ lựa chọn) -->
+  <div class="banner warn" id="warn403" role="note" hidden>
+    <svg class="icon" style="margin-top:2px"><use href="#i-warn"/></svg>
+    <span class="grow">
+      <strong>Đừng đổi tài khoản liên tục.</strong> GDT có thể tạm chặn truy cập (lỗi 403), nên chờ một lúc giữa các lần đổi.
+    </span>
+    <button class="icon-btn" id="btnHideWarn" title="Đã hiểu, ẩn cảnh báo này" aria-label="Ẩn cảnh báo">
+      <svg class="icon"><use href="#i-x"/></svg>
+    </button>
+  </div>
 
   <!-- ③ Trạng thái tác vụ + tiến độ + nhật ký (ẩn khi chưa chạy gì) -->
   <section class="card" id="statusCard" hidden aria-label="Trạng thái tác vụ">
@@ -536,8 +570,8 @@ tfoot td.sticky { z-index: 2; }
       </div>
       <div class="log-panel" id="logPanel" hidden>
         <div class="log-actions">
-          <button class="btn btn-default btn-sm" id="btnCopyLog" type="button"><svg class="icon"><use href="#i-copy"/></svg> Copy log</button>
-          <button class="btn btn-default btn-sm" id="btnDownloadLog" type="button"><svg class="icon"><use href="#i-download"/></svg> Tải log</button>
+          <button class="btn btn-default btn-sm" id="btnCopyLog" type="button"><svg class="icon"><use href="#i-copy"/></svg> Sao chép</button>
+          <button class="btn btn-default btn-sm" id="btnDownloadLog" type="button"><svg class="icon"><use href="#i-download"/></svg> Tải về</button>
         </div>
         <div class="log-wrap" id="logConsole"></div>
       </div>
@@ -547,14 +581,14 @@ tfoot td.sticky { z-index: 2; }
   <!-- ④ Kết quả -->
   <section class="card" id="resultsCard" hidden aria-labelledby="resultsTitle">
     <div class="card-head">
-      <div class="card-title" id="resultsTitle"><span class="step">3</span> Kết quả</div>
+      <div class="card-title" id="resultsTitle"><span class="step">3</span> Danh sách hóa đơn</div>
       <div class="results-meta" id="resultsMeta"></div>
     </div>
     <div class="card-body">
       <div class="toolbar">
         <div class="filter">
           <svg class="icon"><use href="#i-search"/></svg>
-          <input type="search" id="quickFilter" placeholder="Lọc nhanh: số HĐ, ký hiệu, MST, tên người bán/mua…" aria-label="Lọc nhanh trong kết quả">
+          <input type="search" id="quickFilter" placeholder="Lọc: số HĐ, MST, tên…" aria-label="Lọc nhanh trong kết quả">
         </div>
         <span class="result-count" id="resultCount"></span>
         <span class="spacer"></span>
@@ -602,6 +636,11 @@ tfoot td.sticky { z-index: 2; }
       </div>
     </div>
   </section>
+  <div class="empty">
+    <h2>Chưa có hóa đơn nào</h2>
+    <p>Kết nối tài khoản GDT, chọn khoảng ngày ở cột bên rồi bấm Tìm kiếm. Kết quả hiện ở đây để bạn lọc, xuất Excel hoặc in PDF.</p>
+  </div>
+  </div>
 
 </main>
 
@@ -740,6 +779,7 @@ function accountLabel(mst, acc) {
 }
 
 function renderSession() {
+  if (!$('accountSelect')) return;   // đã bấm Tắt ứng dụng, trang đã thay
   const accounts = loadAccounts();
   const msts = Object.keys(accounts);
   const sel = $('accountSelect');
@@ -766,16 +806,11 @@ function renderSession() {
     const acc = accounts[state.mst] || {};
     const exp = jwtExpiry(state.token);
     const expired = sessionExpired();
-    const parts = [];
-    if (acc.capturedAt) {
-      const c = new Date(acc.capturedAt);
-      parts.push(`nhận phiên lúc ${fmtHM(c)} ${fmtDMY(c)}`);
-    }
-    if (exp) parts.push(expired ? `đã hết hạn lúc ${fmtHM(exp)} ${fmtDMY(exp)}` : `hết hạn lúc ${fmtHM(exp)} ${fmtDMY(exp)}`);
+    const when = exp ? `${expired ? 'hết hạn từ' : 'còn đến'} ${fmtHM(exp)} ${fmtDMY(exp)}` : '';
     st.innerHTML = (expired
-        ? '<span class="pill err">Phiên đã hết hạn</span>'
-        : '<span class="pill ok">Đang dùng</span>')
-      + `<span><strong>${esc(state.mst || '')}</strong>${acc.name ? ' · ' + esc(acc.name) : ''}${parts.length ? ' · ' + esc(parts.join(' · ')) : ''}</span>`
+        ? '<span class="pill err">Đã hết hạn</span>'
+        : '<span class="pill ok">Đã kết nối</span>')
+      + `<span>${esc([acc.name, when].filter(Boolean).join(' · '))}</span>`
       + (expired ? '<span class="hint err">Đăng nhập lại trên GDT rồi bấm bookmarklet để làm mới.</span>' : '');
     chip.hidden = false;
     chip.classList.toggle('expired', expired);
@@ -876,10 +911,10 @@ setInterval(async () => {
       accounts[data.mst] = { token: data.token, cookies: data.cookies, capturedAt: Date.now(), name: prev.name || '' };
       saveAccounts(accounts);
       selectAccount(data.mst);
-      $('captureStatus').textContent = `✓ Đã nhận phiên đăng nhập (MST: ${data.mst}) lúc ${fmtHM(new Date())}`;
+      $('captureStatus').textContent = `✓ Đã kết nối MST ${data.mst} lúc ${fmtHM(new Date())}`;
       $('captureStatus').className = 'hint';
       $('bmHelp').open = false;
-      toast(`Đã nhận phiên đăng nhập MST ${data.mst}.`, 'ok');
+      toast(`Đã kết nối MST ${data.mst}.`, 'ok');
     }
   } catch (e) { /* app chạy local, lỗi thoáng qua thì bỏ qua */ }
 }, 2000);
@@ -1024,8 +1059,8 @@ const toApiDate = val => { if (!val) return ''; const [y, m, d] = val.split('-')
 function updateControls() {
   let reason = '';
   if (state.busy) reason = 'Đang chạy một tác vụ — đợi xong hoặc bấm Huỷ.';
-  else if (!state.token) reason = 'Cần có phiên đăng nhập GDT ở bước 1 trước khi tìm kiếm.';
-  else if (sessionExpired()) reason = 'Phiên đăng nhập đã hết hạn — làm mới phiên ở bước 1.';
+  else if (!state.token) reason = 'Kết nối tài khoản GDT ở bước 1 để tìm kiếm.';
+  else if (sessionExpired()) reason = 'Đăng nhập đã hết hạn. Kết nối lại ở bước 1.';
   else reason = dateError();
   $('btnSearch').disabled = !!reason;
   $('searchHint').textContent = reason;
@@ -1034,7 +1069,7 @@ function updateControls() {
   const lock = !!state.busy || noData || !state.token;
   $('btnExport').disabled = lock;
   $('btnPrintPdf').disabled = lock;
-  const why = state.busy ? 'Đang chạy một tác vụ khác' : noData ? 'Chưa có kết quả để xuất' : !state.token ? 'Cần phiên đăng nhập GDT' : '';
+  const why = state.busy ? 'Đang chạy một tác vụ khác' : noData ? 'Chưa có kết quả để xuất' : !state.token ? 'Cần kết nối tài khoản GDT' : '';
   $('btnExport').title = why || 'Xuất toàn bộ kết quả ra Excel (lấy chi tiết từng hóa đơn)';
   $('btnPrintPdf').title = why || 'Tạo PDF cho toàn bộ kết quả';
 }
@@ -1272,6 +1307,16 @@ $('btnReset').addEventListener('click', () => {
   toast('Đã đặt lại bộ lọc về mặc định.');
 });
 
+// Ô đang lọc nằm trong phần "Lọc thêm" đã gập vẫn phải thấy được
+function updateMoreCount() {
+  const n = ['fNmcccd', 'fKhmshdon', 'fShdon', 'fKhhdon'].filter(id => $(id).value.trim()).length
+    + ($('fUyNhiem').checked ? 1 : 0);
+  $('moreCount').textContent = n ? `(đang lọc ${n} ô)` : '';
+}
+$('moreFilters').addEventListener('input', updateMoreCount);
+$('moreFilters').addEventListener('change', updateMoreCount);
+$('btnReset').addEventListener('click', updateMoreCount);
+
 // ═══ Bảng kết quả ══════════════════════════════════════════════════════════
 const tsuatOf = r => { const l = r.thttltsuat || []; return l.length ? (l[0].tsuat || '') : ''; };
 const COLUMNS = [
@@ -1290,7 +1335,7 @@ const COLUMNS = [
   { key: 'tgtthue',  label: 'Tiền thuế', get: r => r.tgtthue, num: true, sum: true },
   { key: 'ttcktmai', label: 'Chiết khấu', get: r => r.ttcktmai, num: true, sum: true },
   { key: 'tgtphi',   label: 'Tiền phí', get: r => r.tgtphi, num: true, sum: true },
-  { key: 'tgtttbso', label: 'Tổng thanh toán', get: r => r.tgtttbso, num: true, sum: true },
+  { key: 'tgtttbso', label: 'Tổng thanh toán', get: r => r.tgtttbso, num: true, sum: true, cls: 'end' },
   { key: 'dvtte',    label: 'Tiền tệ', get: r => r.dvtte },
   { key: 'tgia',     label: 'Tỷ giá', get: r => r.tgia, num: true },
   { key: 'tthai',    label: 'Trạng thái', get: r => TTHAI_LABEL[String(r.tthai)] ?? r.tthai, cls: 'wrap-sm' },
@@ -1372,7 +1417,7 @@ function renderResults() {
     const sortable = !!c.get;
     const active = state.sort.key === c.key;
     const aria = sortable ? ` aria-sort="${active ? (state.sort.dir > 0 ? 'ascending' : 'descending') : 'none'}"` : '';
-    const cls = [c.sticky ? 'sticky' : '', c === lastSticky ? 'last' : '', c.num ? 'num' : '', sortable ? 'sortable' : ''].filter(Boolean).join(' ');
+    const cls = [c.sticky ? 'sticky' : '', c === lastSticky ? 'last' : '', c.num ? 'num' : '', sortable ? 'sortable' : '', c.cls === 'end' ? 'end' : ''].filter(Boolean).join(' ');
     const style = c.sticky ? ` style="left:${stickyLeft[c.key]}px;min-width:${c.key === 'stt' ? 52 : 110}px"` : '';
     const ind = sortable ? `<span class="sort-ind" aria-hidden="true">${active ? (state.sort.dir > 0 ? '▲' : '▼') : ''}</span>` : '';
     return `<th class="${cls}"${style}${aria} data-key="${c.key}" ${sortable ? 'tabindex="0" title="Bấm để sắp xếp"' : ''}>${esc(c.label)}${ind}</th>`;
@@ -1412,7 +1457,7 @@ function renderResults() {
   const voidCount = rows.length - counted.length;
   if (rows.length) {
     $('resultFoot').innerHTML = '<tr>' + cols.map(c => {
-      const cls = [c.sticky ? 'sticky' : '', c === lastSticky ? 'last' : '', c.num ? 'num' : ''].filter(Boolean).join(' ');
+      const cls = [c.sticky ? 'sticky' : '', c === lastSticky ? 'last' : '', c.num ? 'num' : '', c.cls === 'end' ? 'end' : ''].filter(Boolean).join(' ');
       const style = c.sticky ? ` style="left:${stickyLeft[c.key]}px"` : '';
       let v = '';
       if (c.key === 'stt') v = 'Tổng';
@@ -1421,8 +1466,8 @@ function renderResults() {
     }).join('') + '</tr>';
     const sumOf = k => fmtNum(counted.reduce((s, r) => s + (Number(r[k]) || 0), 0));
     $('totalsNote').innerHTML = `Tổng thanh toán <strong>${sumOf('tgtttbso')}</strong> · tiền thuế <strong>${sumOf('tgtthue')}</strong>`
-      + ` — cộng ${counted.length} hóa đơn${f ? ' khớp ô lọc' : ''} trên mọi trang`
-      + (voidCount ? `, không tính ${voidCount} hóa đơn đã bị thay thế/hủy (chữ xám, số tiền gạch ngang).` : '.');
+      + ` (${counted.length} hóa đơn${f ? ' khớp ô lọc' : ''}, mọi trang)`
+      + (voidCount ? `. Không tính ${voidCount} hóa đơn bị thay thế/hủy.` : '.');
   } else {
     $('resultFoot').innerHTML = '';
     $('totalsNote').textContent = '';
