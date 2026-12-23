@@ -46,10 +46,11 @@ try:
 except Exception:
     pass
 
-ROOT        = Path(__file__).resolve().parent
+HERE        = Path(__file__).resolve().parent   # <gói>/system
+ROOT        = HERE.parent                       # thư mục người dùng giải nén
 APP_DIR     = ROOT / "app"
-STATE_FILE  = ROOT / "update_state.json"
-CONFIG_FILE = ROOT / "update.ini"
+STATE_FILE  = HERE / "update_state.json"
+CONFIG_FILE = HERE / "update.ini"
 
 # Những gì được đồng bộ từ repo vào app/ (khớp FilesToCopy của build_portable.ps1)
 SYNC_FILES = [
@@ -221,10 +222,10 @@ def _apply_update(zip_bytes: bytes) -> bool:
 
     # Tự cập nhật các file launcher (hiệu lực từ lần chạy sau — file .py đang
     # chạy đã nằm trong RAM, .vbs thì wscript đã thoát ngay sau khi Run).
-    for fname in ("updater.py", "launcher.py", "TraCuuHoaDon.vbs"):
+    for fname, folder in (("updater.py", HERE), ("launcher.py", HERE), ("TraCuuHoaDon.vbs", ROOT)):
         member = f"{prefix}windows-portable/templates/{fname}"
         if member in names:
-            (ROOT / fname).write_bytes(zf.read(member))
+            (folder / fname).write_bytes(zf.read(member))
 
     return True
 

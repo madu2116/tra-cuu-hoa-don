@@ -21,6 +21,8 @@ Write-Host "=== 1/7: Don dep build cu ===" -ForegroundColor Cyan
 Remove-Item -Recurse -Force $DistDir -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $RuntimeDir | Out-Null
 New-Item -ItemType Directory -Force -Path $AppDir | Out-Null
+$SystemDir   = Join-Path $DistDir "system"
+New-Item -ItemType Directory -Force -Path $SystemDir | Out-Null
 
 Write-Host "=== 2/7: Tai Python $PyVersion embeddable ===" -ForegroundColor Cyan
 $PyZipUrl  = "https://www.python.org/ftp/python/$PyVersion/python-$PyVersion-embed-amd64.zip"
@@ -82,9 +84,9 @@ $envContent = @(
 [System.IO.File]::WriteAllText((Join-Path $AppDir ".env"), $envContent, [System.Text.Encoding]::ASCII)
 
 Copy-Item (Join-Path $ScriptDir "templates\README_USER.txt") -Destination $DistDir
-Copy-Item (Join-Path $ScriptDir "templates\updater.py") -Destination $DistDir
-Copy-Item (Join-Path $ScriptDir "templates\update.ini") -Destination $DistDir
-Copy-Item (Join-Path $ScriptDir "templates\launcher.py") -Destination $DistDir
+Copy-Item (Join-Path $ScriptDir "templates\updater.py") -Destination $SystemDir
+Copy-Item (Join-Path $ScriptDir "templates\update.ini") -Destination $SystemDir
+Copy-Item (Join-Path $ScriptDir "templates\launcher.py") -Destination $SystemDir
 Copy-Item (Join-Path $ScriptDir "templates\TraCuuHoaDon.vbs") -Destination $DistDir
 
 # Repo public: update.ini giu token trong — KHONG nhung token vao goi phat hanh.
@@ -94,12 +96,12 @@ Copy-Item (Join-Path $ScriptDir "templates\TraCuuHoaDon.vbs") -Destination $Dist
 try {
     $sha = (git -C $RootDir rev-parse HEAD 2>$null).Trim()
     if ($sha) {
-        Set-Content (Join-Path $DistDir "update_state.json") ('{"sha": "' + $sha + '"}')
+        Set-Content (Join-Path $SystemDir "update_state.json") ('{"sha": "' + $sha + '"}')
     }
 } catch { }
 
 Write-Host "=== 7/7: Dong goi ZIP ===" -ForegroundColor Cyan
-$ZipPath = Join-Path $DistRoot "$AppName-v1.5-portable.zip"
+$ZipPath = Join-Path $DistRoot "$AppName-v2.1-portable.zip"
 Remove-Item $ZipPath -ErrorAction SilentlyContinue
 Compress-Archive -Path $DistDir -DestinationPath $ZipPath -Force
 

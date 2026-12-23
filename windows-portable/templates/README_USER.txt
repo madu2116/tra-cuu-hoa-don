@@ -7,6 +7,8 @@ YÊU CẦU:
 
 LƯU Ý:
 - Đây là công cụ KHÔNG CHÍNH THỨC, không thuộc Tổng cục Thuế.
+- Chỉ dùng cho tài khoản và hóa đơn của chính bạn, hoặc của đơn vị đã ủy quyền cho bạn.
+  Không dùng để truy cập tài khoản hay dữ liệu của người khác khi chưa được phép.
 - Số liệu Excel/PDF chỉ để tham khảo, hãy đối chiếu với cổng hoadondientu.gdt.gov.vn trước khi dùng.
 - Người dùng tự chịu trách nhiệm khi sử dụng (xem LICENSE trên GitHub).
 
@@ -21,6 +23,7 @@ DỪNG ỨNG DỤNG:
 - Bấm nút "Tắt ứng dụng" ở góc phải trên của trang web, xác nhận là xong.
 
 XEM LOG KHI GẶP LỖI:
+- Không cần mở các thư mục app, runtime, system.
 - Mở file "app.log" trong thư mục này (log của lần chạy gần nhất) và gửi kèm khi báo lỗi.
 
 CẬP NHẬT TỰ ĐỘNG:

@@ -23,7 +23,7 @@ Công cụ tự động tra cứu và tải hóa đơn điện tử từ cổng 
 | `captcha.py` | ddddocr giải CAPTCHA local (không dùng cloud API): ảnh PNG đăng nhập + `SvgCaptchaReader` cho captcha SVG tìm kiếm HĐ máy tính tiền (cần Chrome để render) |
 | `config.py` | Biến môi trường: LOGIN_URL, HEADLESS, SLOW_MO, OUTPUT_DIR |
 | `templates/index.html` | Web UI: login, form tìm kiếm, log console, bảng kết quả |
-| `start.bat` | Double-click để chạy server, tự mở browser |
+| `windows-portable/` | Bản portable: `.vbs` ở gốc gói, launcher/updater trong `system/` |
 
 ---
 
@@ -120,6 +120,12 @@ Origin: https://hoadondientu.gdt.gov.vn
 ---
 
 ## Changelog
+
+### 2026-12-23 (gói portable gọn hơn, bỏ script dev)
+
+- Gói zip: ngoài cùng chỉ còn `TraCuuHoaDon.vbs`, `README_USER.txt`, `app/`, `runtime/`, `system/`. `launcher.py`, `updater.py`, `update.ini`, `update_state.json` chuyển vào `system/`. Chưa máy nào cài v2.0 nên không giữ tương thích bố trí cũ.
+- Xoá `setup.bat`, `start.bat`; lệnh chạy cho lập trình viên nằm trong `README.md`.
+- README và README_USER: chỉ dùng cho tài khoản của mình hoặc được ủy quyền; chỉ tải file portable, không tải Source code.
 
 ### 2026-12-16 (bản công khai đầu tiên)
 

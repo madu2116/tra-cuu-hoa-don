@@ -17,20 +17,21 @@ echo "=== 1/4: Copy app code ==="
 cp "$ROOT"/{server.py,runner.py,login.py,config.py,captcha.py,api_search.py,excel_export.py,pdf_export.py,invoice_template.xlsx,requirements.txt} "$D/app/"
 rm -rf "$D/app/templates" "$D/app/invoice_assets"
 cp -r "$ROOT/templates" "$ROOT/invoice_assets" "$D/app/"
-mkdir -p "$D/app/output"
+mkdir -p "$D/app/output" "$D/system"
 
 echo "=== 2/4: Copy launcher ==="
-cp "$TPL"/{updater.py,launcher.py,TraCuuHoaDon.vbs,README_USER.txt,update.ini} "$D/"
+cp "$TPL"/{TraCuuHoaDon.vbs,README_USER.txt} "$D/"
+cp "$TPL"/{updater.py,launcher.py,update.ini} "$D/system/"
 # Repo public → updater gọi GitHub không cần token. KHÔNG nhúng token vào gói
 # phát hành công khai (ai tải gói cũng đọc được token).
-sed -i "s|^token =.*|token =|" "$D/update.ini"
+sed -i "s|^token =.*|token =|" "$D/system/update.ini"
 
 # .env của app (portable dùng Chrome sẵn có, không chứa credentials)
 printf 'LOGIN_URL=https://hoadondientu.gdt.gov.vn\r\nOUTPUT_DIR=output\r\nHEADLESS=true\r\nSLOW_MO=100\r\nBROWSER_CHANNEL=chrome\r\n' > "$D/app/.env"
 
 echo "=== 3/4: Ghi SHA hiện tại vào update_state.json ==="
 SHA="$(git -C "$ROOT" rev-parse HEAD)"
-printf '{"sha": "%s"}' "$SHA" > "$D/update_state.json"
+printf '{"sha": "%s"}' "$SHA" > "$D/system/update_state.json"
 echo "    SHA: ${SHA:0:7}"
 
 echo "=== 4/4: Đóng gói ==="
@@ -41,7 +42,7 @@ python3 -c "
 import zipfile
 z = zipfile.ZipFile('TraCuuHoaDon-$VERSION-portable.zip')
 assert z.testzip() is None, 'ZIP hỏng!'
-ini = z.read('TraCuuHoaDon/update.ini').decode()
+ini = z.read('TraCuuHoaDon/system/update.ini').decode()
 assert not any(l.startswith('token = ') and len(l) > 10 for l in ini.splitlines()), 'update.ini có token — KHÔNG phát hành!'
 print('Integrity: OK | token: trống (đúng cho bản public)')
 "

@@ -27,6 +27,7 @@ Công cụ tra cứu, xuất Excel và in PDF hóa đơn điện tử từ cổn
 Yêu cầu: máy đã cài **Google Chrome**. Không cần cài Python.
 
 1. Vào trang [Releases](../../releases), tải file `TraCuuHoaDon-vX.Y-portable.zip` mới nhất.
+   **Không tải "Source code (zip)"** — đó là mã nguồn cho lập trình viên, không chạy được bằng double-click.
 2. Giải nén ra một thư mục cố định (ví dụ `D:\TraCuuHoaDon`).
 3. Double-click `TraCuuHoaDon.vbs`. Trình duyệt sẽ tự mở ứng dụng.
 
@@ -46,9 +47,14 @@ Mỗi lần mở, ứng dụng tự kiểm tra bản mới trên GitHub và **h�
 
 ## Dành cho lập trình viên
 
-```bat
-setup.bat   :: cài Python + thư viện vào .venv (lần đầu)
-start.bat   :: chạy server tại http://localhost:8000
+Cần Python 3.10 trở lên. Lệnh PowerShell:
+
+```powershell
+python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+.venv\Scripts\playwright install chromium
+Copy-Item .env.example .env
+.venv\Scripts\python -m uvicorn server:app --host 127.0.0.1 --port 8000
 ```
 
 Chạy test: `python -m pytest tests/`. Build bản portable: xem `windows-portable/README.md`.

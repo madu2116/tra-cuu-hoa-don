@@ -1,8 +1,8 @@
 """
 launcher.py — khởi động bản portable KHÔNG hiện cửa sổ console.
 
-Được TraCuuHoaDon.vbs chạy bằng runtime\\pythonw.exe (GUI subsystem, không có
-console). Chạy bằng runtime\python.exe launcher.py = chế độ debug (thấy log).
+Nằm trong system/, được TraCuuHoaDon.vbs chạy bằng runtime\\pythonw.exe (GUI subsystem, không có
+console). Chạy bằng runtime\python.exe system\launcher.py = chế độ debug (thấy log).
 
 Luồng:
   1. pythonw không có stdout → redirect toàn bộ print/log vào app.log (ghi đè
@@ -27,7 +27,8 @@ import time
 import webbrowser
 from pathlib import Path
 
-ROOT          = Path(__file__).resolve().parent
+HERE          = Path(__file__).resolve().parent   # <gói>/system
+ROOT          = HERE.parent                       # thư mục người dùng giải nén
 APP_DIR       = ROOT / "app"
 LOG           = ROOT / "app.log"
 PORT_PREFERRED = 8087
@@ -109,7 +110,7 @@ def _find_free_port() -> int | None:
     return None
 
 
-LOADING_PAGE = ROOT / "loading.html"
+LOADING_PAGE = HERE / "loading.html"
 
 # Trang chờ: mở ngay khi bắt đầu khởi động server (import playwright/ddddocr
 # mất vài giây). fetch no-cors từ file:// tới http://localhost: server chưa
@@ -181,7 +182,7 @@ def main():
     # Kiểm tra cập nhật TRƯỚC (chạy dù app đang chạy hay chưa).
     # Nếu app đang chạy sẵn và có bản mới → thông báo user tắt app rồi mở lại,
     # không cố apply (file đang dùng không thể ghi đè).
-    sys.path.insert(0, str(ROOT))
+    sys.path.insert(0, str(HERE))
     running_port = _find_running_instance()
     try:
         import updater as _updater
