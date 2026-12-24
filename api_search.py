@@ -28,6 +28,7 @@ DEFAULT_SORT  = "tdlap:desc"
 SCO_MAX_DAYS  = 10
 PAGE_SIZE     = 50    # server max = 50
 MAX_PAGES     = 200
+PAGE_429_WAITS = (5, 10, 20, 40)   # giây chờ giữa các lần thử lại 1 trang khi GDT trả 429
 
 
 PROGRESS_PREFIX = "[PROGRESS]"
@@ -270,10 +271,17 @@ async def _fetch_page(ctx: dict, state: str | None = None) -> tuple[list, int, s
     resp = await _request()
     if resp.status_code == 401:
         raise RuntimeError("Token hết hạn hoặc không hợp lệ (401 Unauthorized)")
-    if resp.status_code == 429:
-        print("[API] 429 Too Many Requests — chờ 5 giây rồi thử lại...")
-        await asyncio.sleep(5)
+    for attempt, wait_s in enumerate(PAGE_429_WAITS, 1):
+        if resp.status_code != 429:
+            break
+        print(f"[API] GDT báo gửi quá nhanh (429) — chờ {wait_s} giây rồi thử lại ({attempt}/{len(PAGE_429_WAITS)})...")
+        await asyncio.sleep(wait_s)
         resp = await _request()   # SCO: captcha cũ đã dùng → _request() lấy captcha mới
+    if resp.status_code == 429:
+        raise RuntimeError(
+            "Cổng thuế đang giới hạn tần suất truy cập (lỗi 429). "
+            "Vui lòng chờ vài phút rồi tìm lại, hoặc chọn khoảng ngày ngắn hơn."
+        )
     if _is_transient_500(resp):
         print("[API] GDT lỗi tạm thời (Cassandra timeout) — chờ 3 giây rồi thử lại...")
         await asyncio.sleep(3)

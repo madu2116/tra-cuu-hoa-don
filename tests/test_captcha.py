@@ -285,6 +285,25 @@ class TestFetchPageCaptcha:
         _run(_fetch_page(_ctx(client, CaptchaSolver("tok", None, _Reader(["AAA111", "BBB222"])))))
         assert client.search_urls[1].endswith("ckey=key2&cvalue=BBB222")
 
+    def test_429_several_times_waits_longer_each_time(self):
+        client = _Client([_resp(429)] * 3 + [_page_resp()])
+        ctx = _ctx(client, None)
+        ctx["url"] = api_search.API_BASE + "/query/invoices/purchase"
+        sleep = AsyncMock()
+        with patch("asyncio.sleep", sleep):
+            rows, _, _ = asyncio.run(_fetch_page(ctx))
+        assert rows == [{"id": "a"}]
+        assert [c.args[0] for c in sleep.await_args_list] == [5, 10, 20]
+
+    def test_429_forever_gives_up_with_vietnamese_message(self):
+        client = _Client([_resp(429)] * 5)
+        ctx = _ctx(client, None)
+        ctx["url"] = api_search.API_BASE + "/query/invoices/purchase"
+        with patch("asyncio.sleep", AsyncMock()):
+            with pytest.raises(RuntimeError, match="giới hạn tần suất"):
+                _run(_fetch_page(ctx))
+        assert len(client.search_urls) == 5
+
     def test_hddt_does_not_call_captcha(self):
         client = _Client([_page_resp()])
         ctx = _ctx(client, None)

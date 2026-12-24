@@ -70,7 +70,7 @@ Origin: https://hoadondientu.gdt.gov.vn
 **Giới hạn server:**
 - `size` tối đa = 50
 - Khoảng thời gian tối đa = 1 tháng (400 nếu vượt) — **HĐ máy tính tiền (`sco-query`): ≤ 10 ngày + captcha mỗi trang** (`&ckey=&cvalue=`, xem Changelog 2026-10-27)
-- Rate limit: 429 nếu request quá nhanh → retry sau 5 giây
+- Rate limit: 429 nếu request quá nhanh → trang danh sách thử lại 4 lần (chờ 5/10/20/40 giây), chi tiết 3 lần (5/10 giây)
 
 ---
 
@@ -120,6 +120,15 @@ Origin: https://hoadondientu.gdt.gov.vn
 ---
 
 ## Changelog
+
+### 2026-12-24 (lỗi ô ngày, nút xuất, phím Esc)
+
+- `templates/index.html`: nhập ngày sai rồi bấm "Đặt lại"/nút khoảng ngày/chọn lịch không còn kẹt "Ngày chưa đúng dạng" (xoá cờ `dataset.bad` khi ghi lại ô chữ); nút Xuất Excel / In PDF ghi số hóa đơn sẽ xuất, "(tất cả N)" khi đang lọc nhanh; `Esc` đóng bảng "Cột hiển thị".
+
+### 2026-12-24 (429 khi tìm nhiều trang)
+
+- `api_search.py`: `_fetch_page` gặp 429 thử lại 4 lần, chờ 5/10/20/40 giây (trước: 1 lần sau 5 giây, lỗi là mất cả các trang đã lấy); hết lượt thì báo lỗi tiếng Việt.
+- `tests/test_captcha.py`: 2 test cho 429 liên tiếp.
 
 ### 2026-12-23 (hộp Thông tin)
 

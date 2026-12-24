@@ -1032,7 +1032,11 @@ function parseDMY(txt) {
   const d = new Date(+m[3], +m[2] - 1, +m[1]);
   return (d.getDate() === +m[1] && d.getMonth() === +m[2] - 1) ? d : null;
 }
-function syncTextFromNative(id) { const d = parseIso($(id).value); $(id + 'Txt').value = d ? fmtDMY(d) : ''; }
+function syncTextFromNative(id) {
+  const d = parseIso($(id).value);
+  $(id + 'Txt').value = d ? fmtDMY(d) : '';
+  $(id + 'Txt').dataset.bad = '';   // ô chữ vừa được ghi lại từ giá trị hợp lệ (chọn lịch, nút khoảng ngày, Đặt lại)
+}
 function syncNativeFromText(id) {
   const txt = $(id + 'Txt').value;
   const d = parseDMY(txt);
@@ -1115,6 +1119,11 @@ function updateControls() {
   const lock = !!state.busy || noData || !state.token;
   $('btnExport').disabled = lock;
   $('btnPrintPdf').disabled = lock;
+  // Xuất Excel/PDF lấy TOÀN BỘ kết quả, kể cả khi đang lọc nhanh → ghi số ngay trên nút
+  const n = state.allResults.length;
+  const count = !n ? '' : state.filter.trim() ? ` (tất cả ${n})` : ` (${n})`;
+  $('btnExport').textContent = 'Xuất Excel' + count;
+  $('btnPrintPdf').textContent = 'In PDF' + count;
   const why = state.busy ? 'Đang chạy một tác vụ khác' : noData ? 'Chưa có kết quả để xuất' : !state.token ? 'Cần kết nối tài khoản GDT' : '';
   $('btnExport').title = why || 'Xuất toàn bộ kết quả ra Excel (lấy chi tiết từng hóa đơn)';
   $('btnPrintPdf').title = why || 'Tạo PDF cho toàn bộ kết quả';
@@ -1405,6 +1414,12 @@ $('btnColumns').addEventListener('click', e => {
   $('btnColumns').setAttribute('aria-expanded', pop.hidden ? 'false' : 'true');
 });
 $('colPopover').addEventListener('click', e => e.stopPropagation());
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || $('colPopover').hidden) return;
+  $('colPopover').hidden = true;
+  $('btnColumns').setAttribute('aria-expanded', 'false');
+  $('btnColumns').focus();
+});
 $('colPopover').addEventListener('change', e => {
   const k = e.target.dataset.col;
   if (!k) return;
