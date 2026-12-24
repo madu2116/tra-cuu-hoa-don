@@ -121,6 +121,12 @@ Origin: https://hoadondientu.gdt.gov.vn
 
 ## Changelog
 
+### 2026-12-24 (phát hành v2.9)
+- `build_zip_linux.sh` và `build_portable.ps1` đóng gói qua `make_zip.py`: gói còn khoảng 168 MB (v2.8: 230 MB). Tính năng không đổi.
+
+### 2026-12-24 (thử giảm dung lượng gói portable)
+- Thêm `windows-portable/make_zip.py`: nén `dist/TraCuuHoaDon`, bỏ lúc đóng gói phần thư viện không dùng (mô hình det của ddddocr, DLL video của OpenCV, AVIF, sympy, mpmath, pip, tests). Gói thử 168 MB so với 230 MB. Chưa nối vào `build_zip_linux.sh` / `build_portable.ps1`.
+
 ### 2026-12-24 (phát hành v2.8)
 - Gói portable v2.8: bảng kê và bảng kết quả thêm địa chỉ người bán, CCCD; sửa phí và chiết khấu trong Excel chi tiết; cảnh báo khi số lượng rất lớn.
 

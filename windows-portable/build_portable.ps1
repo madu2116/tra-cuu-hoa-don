@@ -101,9 +101,11 @@ try {
 } catch { }
 
 Write-Host "=== 7/7: Dong goi ZIP ===" -ForegroundColor Cyan
-$ZipPath = Join-Path $DistRoot "$AppName-v2.8-portable.zip"
+$ZipPath = Join-Path $DistRoot "$AppName-v2.9-portable.zip"
 Remove-Item $ZipPath -ErrorAction SilentlyContinue
-Compress-Archive -Path $DistDir -DestinationPath $ZipPath -Force
+# make_zip.py bo cac phan thu vien app khong dung (goi nhe hon ~60 MB)
+& (Join-Path $DistDir "runtime\python.exe") -B (Join-Path $PSScriptRoot "make_zip.py") $DistDir $ZipPath
+if ($LASTEXITCODE -ne 0) { throw "Dong goi ZIP that bai" }
 
 Write-Host ""
 Write-Host "HOAN TAT! File portable: $ZipPath" -ForegroundColor Green

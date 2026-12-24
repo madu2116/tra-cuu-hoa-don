@@ -37,7 +37,7 @@ echo "    SHA: ${SHA:0:7}"
 echo "=== 4/4: Đóng gói ==="
 cd "$DIST"
 rm -f TraCuuHoaDon-*-portable.zip
-python3 -c "import shutil; shutil.make_archive('TraCuuHoaDon-$VERSION-portable','zip','.','TraCuuHoaDon')"
+python3 "$ROOT/windows-portable/make_zip.py" TraCuuHoaDon "TraCuuHoaDon-$VERSION-portable.zip"
 python3 -c "
 import zipfile
 z = zipfile.ZipFile('TraCuuHoaDon-$VERSION-portable.zip')
