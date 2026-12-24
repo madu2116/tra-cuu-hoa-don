@@ -121,6 +121,10 @@ Origin: https://hoadondientu.gdt.gov.vn
 
 ## Changelog
 
+### 2026-12-24 (phát hành v2.4)
+
+- `windows-portable/build_portable.ps1`: tên zip v2.4.
+
 ### 2026-12-24 (lỗi ô ngày, nút xuất, phím Esc)
 
 - `templates/index.html`: nhập ngày sai rồi bấm "Đặt lại"/nút khoảng ngày/chọn lịch không còn kẹt "Ngày chưa đúng dạng" (xoá cờ `dataset.bad` khi ghi lại ô chữ); nút Xuất Excel / In PDF ghi số hóa đơn sẽ xuất, "(tất cả N)" khi đang lọc nhanh; `Esc` đóng bảng "Cột hiển thị".
