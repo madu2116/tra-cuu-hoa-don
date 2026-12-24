@@ -22,12 +22,12 @@ ENDPOINTS = {
 }
 
 DEFAULT_SORT  = "tdlap:desc"
-# GDT (10/2026) chặn tìm HĐ máy tính tiền quá 10 ngày: HTTP 400 "Khoảng thời gian
-# tìm kiếm không được lớn hơn 10 ngày." — HĐ thường vẫn cho 1 tháng. Chia ≤ 10
-# ngày TÍNH CẢ 2 ĐẦU (vd 01–10) để đúng với cả 2 cách hiểu "lớn hơn 10 ngày".
+# 10/2026 GDT từng chặn tìm HĐ máy tính tiền quá 10 ngày: HTTP 400 "Khoảng thời gian
+# tìm kiếm không được lớn hơn 10 ngày." — đến 24/12/2026 web GDT tìm được cả 30 ngày.
+# Nên tìm cả tháng trước, CHỈ khi bị từ chối mới chia ≤ 10 ngày TÍNH CẢ 2 ĐẦU.
 SCO_MAX_DAYS  = 10
 PAGE_SIZE     = 50    # server max = 50
-MAX_PAGES     = 200
+MAX_PAGES     = 2000  # chốt chống lặp vô hạn (100.000 HĐ/đợt). Trước là 200 → cắt âm thầm ở 10.000
 PAGE_429_WAITS = (5, 10, 20, 40)   # giây chờ giữa các lần thử lại 1 trang khi GDT trả 429
 
 
@@ -87,6 +87,12 @@ def _build_search_string(params: dict) -> str:
             ttxly = "5"   # mua_vao: bắt buộc có ttxly khi không lọc theo nmcccd
         if ttxly:
             parts.append(f"ttxly=={ttxly}")
+    elif ttxly == "8" or params.get("invoice_type") == "may_tinh_tien":
+        # Máy tính tiền: web GDT vẫn giữ kết quả kiểm tra khi tìm theo CCCD (24/12/2026).
+        # Mua vào mặc định ttxly==8; bán ra "Tất cả" thì không gửi.
+        sco_ttxly = ttxly or ("8" if tab != "ban_ra" else "")
+        if sco_ttxly:
+            parts.append(f"ttxly=={sco_ttxly}")
     if params.get("khmshdon"):
         parts.append(f"khmshdon=={params['khmshdon']}")
     if params.get("shdon"):
@@ -139,7 +145,9 @@ def _make_headers(token: str, tab: str = "mua_vao") -> dict:
     }
 
 
-# ── Captcha tìm kiếm hóa đơn máy tính tiền (GDT bắt buộc từ 10/2026) ─────────
+# ── Captcha tìm kiếm hóa đơn máy tính tiền ────────────────────────────────────
+# 24/12/2026: web GDT không còn gửi captcha. App gọi KHÔNG captcha trước, chỉ
+# giải khi GDT đòi. Cách GDT đòi hỏi hồi 10/2026:
 # Web GDT (đọc từ JS bundle, 2026-10-27): tab máy tính tiền đòi captcha MỚI cho
 # MỖI request tìm kiếm — cả lần bấm Tìm kiếm lẫn mỗi lần chuyển trang (state) —
 # gửi qua query string &ckey=<key>&cvalue=<chữ>. HĐ điện tử thường, /detail,
@@ -165,6 +173,22 @@ def _is_captcha_error(resp) -> bool:
     return resp.status_code in (400, 401) and "captcha" in resp.text.lower()
 
 
+def _demands_captcha(resp) -> bool:
+    """GDT từ chối request vì thiếu/sai captcha (thiếu tham số ckey trả HTTP 500)."""
+    if _is_captcha_error(resp):
+        return True
+    text = resp.text.lower() if resp.status_code in (400, 401, 500) else ""
+    return "ckey" in text or "cvalue" in text
+
+
+class RangeTooLong(RuntimeError):
+    """GDT từ chối khoảng ngày của HĐ máy tính tiền → tìm lại theo đợt ≤ SCO_MAX_DAYS."""
+
+
+def _is_range_too_long(resp) -> bool:
+    return resp.status_code == 400 and f"lớn hơn {SCO_MAX_DAYS} ngày" in resp.text
+
+
 class CaptchaSolver:
     """Cấp cặp (ckey, cvalue) cho từng request tìm kiếm SCO: OCR trước, OCR
     không chắc/sai quá CAPTCHA_OCR_SUBMITS lần thì hỏi người dùng qua
@@ -175,6 +199,7 @@ class CaptchaSolver:
     """
 
     def __init__(self, token: str, ask_user=None, reader=None):
+        self.required  = False   # bật khi GDT đòi captcha; giữ đến hết lần tìm
         self._token    = token
         self._ask_user = ask_user
         self._reader   = reader
@@ -256,6 +281,12 @@ async def _fetch_page(ctx: dict, state: str | None = None) -> tuple[list, int, s
     async def _request():
         if solver is None:
             return await _get_with_retry(ctx, url)
+        if not solver.required:
+            resp = await _get_with_retry(ctx, url)
+            if not _demands_captcha(resp):
+                return resp
+            solver.required = True
+            print("[API] GDT yêu cầu captcha — tự giải bằng OCR.")
         for attempt in range(1, CAPTCHA_MAX_ATTEMPTS + 1):
             ckey, cvalue = await solver.get(ctx["client"])
             resp = await _get_with_retry(ctx, f"{url}&ckey={ckey}&cvalue={cvalue}")
@@ -275,6 +306,8 @@ async def _fetch_page(ctx: dict, state: str | None = None) -> tuple[list, int, s
         if resp.status_code != 429:
             break
         print(f"[API] GDT báo gửi quá nhanh (429) — chờ {wait_s} giây rồi thử lại ({attempt}/{len(PAGE_429_WAITS)})...")
+        if ctx.get("on_wait"):
+            await ctx["on_wait"](wait_s)
         await asyncio.sleep(wait_s)
         resp = await _request()   # SCO: captcha cũ đã dùng → _request() lấy captcha mới
     if resp.status_code == 429:
@@ -286,6 +319,8 @@ async def _fetch_page(ctx: dict, state: str | None = None) -> tuple[list, int, s
         print("[API] GDT lỗi tạm thời (Cassandra timeout) — chờ 3 giây rồi thử lại...")
         await asyncio.sleep(3)
         resp = await _request()
+    if solver is not None and _is_range_too_long(resp):
+        raise RangeTooLong(f"API lỗi {resp.status_code}: {resp.text[:300]}")
     if resp.status_code != 200:
         raise RuntimeError(f"API lỗi {resp.status_code}: {resp.text[:300]}")
 
@@ -331,6 +366,13 @@ def _split_monthly(tu_ngay: str, den_ngay: str) -> list[tuple[str, str]]:
     return chunks
 
 
+def _span_days(tu_ngay: str, den_ngay: str) -> int:
+    if not (tu_ngay and den_ngay):
+        return 0
+    parse = lambda v: date(*map(int, reversed(v.split("/"))))
+    return (parse(den_ngay) - parse(tu_ngay)).days + 1
+
+
 def _split_max_days(tu_ngay: str, den_ngay: str, max_days: int) -> list[tuple[str, str]]:
     """Chia [tu_ngay, den_ngay] (dd/MM/yyyy) thành các đoạn liên tiếp ≤ max_days
     ngày (tính cả 2 đầu). Dùng SAU _split_monthly để mỗi đoạn vẫn nằm trong 1 tháng."""
@@ -347,7 +389,9 @@ def _split_max_days(tu_ngay: str, den_ngay: str, max_days: int) -> list[tuple[st
 
 async def _fetch_range(token: str, params: dict, tu_ngay: str, den_ngay: str,
                        client: httpx.AsyncClient, seen_ids: set,
-                       captcha: "CaptchaSolver | None" = None) -> tuple[list[dict], int]:
+                       captcha: "CaptchaSolver | None" = None,
+                       on_page=None, on_wait=None, start: dict | None = None,
+                       max_pages: int = MAX_PAGES) -> tuple[list[dict], int]:
     """Fetch toàn bộ trang trong 1 khoảng thời gian ≤ 1 tháng."""
     chunk_params = {**params, "tu_ngay": tu_ngay, "den_ngay": den_ngay}
     search = _build_search_string(chunk_params)
@@ -377,13 +421,16 @@ async def _fetch_range(token: str, params: dict, tu_ngay: str, den_ngay: str,
         "size":    size,
         "client":  client,
         "captcha": captcha if invoice_type == "may_tinh_tien" else None,
+        "on_wait": on_wait,
     }
 
     results: list[dict] = []
     chunk_total = 0
-    cursor: str | None = None
+    # start: tải tiếp từ mốc đã dừng — cursor của trang kế + số dòng đã có trong đợt
+    cursor: str | None = (start or {}).get("s")
+    loaded = (start or {}).get("n", 0)
 
-    for page_num in range(MAX_PAGES):
+    for page_num in range(max_pages):
         if page_num > 0:
             await asyncio.sleep(1)
 
@@ -392,17 +439,21 @@ async def _fetch_range(token: str, params: dict, tu_ngay: str, den_ngay: str,
             chunk_total = total
 
         if not rows:
+            if on_page:
+                await on_page([], total, None, loaded)
             break
 
         new_rows = [r for r in rows if (r.get("id") or r.get("shdon")) not in seen_ids]
         seen_ids.update(r.get("id") or r.get("shdon") for r in new_rows)
         results.extend(new_rows)
+        loaded += len(new_rows)
+        last = not new_rows or not next_cursor or bool(total and loaded >= total)
+        if on_page:
+            await on_page(new_rows, total, None if last else next_cursor, loaded)
 
         print(f"[API]   Trang {page_num + 1}: {len(new_rows)} hóa đơn | khoảng này: {len(results)}")
 
-        if not new_rows or not next_cursor:
-            break
-        if total and len(results) >= total:
+        if last:
             break
 
         cursor = next_cursor
@@ -527,7 +578,102 @@ def _new_captcha_reader():
     return SvgCaptchaReader()
 
 
-async def search_invoices_api(token: str, params: dict, ask_captcha=None) -> tuple[list[dict], int]:
+def _date_chunks(params: dict, split_sco: bool = False) -> tuple[list[tuple[str, str]], bool]:
+    """Các đợt ngày phải gọi cho 1 bộ điều kiện, và có phải HĐ máy tính tiền (SCO) không.
+    split_sco: GDT đã từ chối khoảng dài → chia ≤ SCO_MAX_DAYS ngày."""
+    tu_ngay  = params.get("tu_ngay", "")
+    den_ngay = params.get("den_ngay", "")
+
+    # Chia thành các khoảng ≤ 1 tháng
+    if tu_ngay and den_ngay:
+        chunks = _split_monthly(tu_ngay, den_ngay)
+    else:
+        chunks = [(tu_ngay, den_ngay)]
+
+    # Cùng điều kiện chọn endpoint SCO với _fetch_range (ttxly=8 tự chuyển sang SCO)
+    needs_captcha = params.get("invoice_type", "hddt") == "may_tinh_tien" or str(params.get("ttxly", "")) == "8"
+
+    if split_sco and needs_captcha and tu_ngay and den_ngay:
+        chunks = [c for t1, t2 in chunks for c in _split_max_days(t1, t2, SCO_MAX_DAYS)]
+    return chunks, needs_captcha
+
+
+def _is_all_ttxly(params: dict) -> bool:
+    """Mua vào + "Tất cả" (không lọc CCCD): phải gọi riêng từng ttxly rồi gộp."""
+    return (params.get("tab", "mua_vao") == "mua_vao" and not str(params.get("ttxly", "")).strip()
+            and not params.get("nmcccd"))
+
+
+async def _search_stream(token: str, params: dict, ask_captcha, on_rows, on_wait,
+                         resume: dict | None, split_sco: bool = False) -> tuple[list[dict], int]:
+    """Như search_invoices_api nhưng trả từng trang. Mỗi (nhóm ttxly, đợt ngày) là
+    một "phần": lấy trang đầu của MỌI phần trước để biết tổng số ngay, rồi mới tải
+    nốt — số lượt gọi GDT không đổi.
+
+    on_rows(rows, total, total_known, checkpoint, part): total là tổng GDT báo của
+    các phần đã xem. checkpoint truyền lại qua resume để tải tiếp đúng chỗ.
+    """
+    if _is_all_ttxly(params):
+        inv = params.get("invoice_type", "hddt")
+        groups = [{**params, "ttxly": v} for v in MUA_VAO_TTXLY_VALUES.get(inv, MUA_VAO_TTXLY_VALUES["hddt"])]
+    else:
+        groups = [params]
+    split_sco = split_sco or bool((resume or {}).get("split"))
+    parts = [(g, t1, t2) for g in groups for t1, t2 in _date_chunks(g, split_sco)[0]]
+
+    progress = [dict(p) for p in (resume or {}).get("p", [])]
+    if len(progress) != len(parts):
+        progress = [{"s": None, "n": 0, "t": None, "done": False} for _ in parts]
+
+    needs_captcha = any(_date_chunks(g)[1] for g in groups)
+    reader = _new_captcha_reader() if needs_captcha else None
+    solver = CaptchaSolver(token, ask_captcha, reader) if needs_captcha else None
+    results: list[dict] = []
+    seen_ids: set = set()
+    order = list(range(len(parts)))
+    if needs_captcha and not split_sco:
+        # Đợt dài nhất gọi trước: GDT từ chối khoảng dài thì biết ngay khi chưa trả dòng nào
+        order.sort(key=lambda k: _span_days(parts[k][1], parts[k][2]), reverse=True)
+
+    try:
+        async with httpx.AsyncClient(timeout=30, cookies=params.get("cookies", {})) as client:
+            called = False
+            for first_round in (True, False):
+                for k in order:
+                    group, t1, t2 = parts[k]
+                    state = progress[k]
+                    if state["done"] or (first_round and state["t"] is not None):
+                        continue
+                    if called:
+                        await asyncio.sleep(1)
+                    called = True
+
+                    async def on_page(rows, total, next_cursor, loaded, k=k, state=state):
+                        if state["t"] is None:
+                            state["t"] = total
+                        state.update(s=next_cursor, n=loaded, done=not next_cursor)
+                        known = [p["t"] for p in progress if p["t"] is not None]
+                        await on_rows(rows, sum(known), len(known) == len(parts),
+                                      {"p": [dict(p) for p in progress], "split": split_sco}, k)
+
+                    rows, _ = await _fetch_range(
+                        token, group, t1, t2, client, seen_ids, captcha=solver,
+                        on_page=on_page, on_wait=on_wait, start=state,
+                        max_pages=1 if first_round else MAX_PAGES,
+                    )
+                    results.extend(rows)
+    finally:
+        if reader is not None:
+            await reader.close()
+
+    total = sum(p["t"] or 0 for p in progress)
+    print(f"[API] Hoàn tất: {len(results)} hóa đơn (total API: {total}).")
+    return results, total
+
+
+async def search_invoices_api(token: str, params: dict, ask_captcha=None,
+                              on_rows=None, on_wait=None, resume: dict | None = None,
+                              split_sco: bool = False) -> tuple[list[dict], int]:
     """
     Tìm kiếm hóa đơn qua API. Tự động chia khoảng > 1 tháng thành nhiều request.
 
@@ -535,9 +681,29 @@ async def search_invoices_api(token: str, params: dict, ask_captcha=None) -> tup
     MUA_VAO_TTXLY_VALUES rồi gộp + dedupe kết quả, vì server không cho phép
     bỏ qua ttxly cho tab này.
 
-    Hóa đơn máy tính tiền: mỗi trang cần 1 captcha (OCR trước, sai thì gọi
-    ask_captcha(svg, message) để hỏi người dùng — xem CaptchaSolver).
+    Hóa đơn máy tính tiền: tìm cả tháng, không captcha. GDT đòi captcha thì tự
+    giải (sai thì gọi ask_captcha(svg, message) để hỏi người dùng — xem
+    CaptchaSolver); GDT từ chối khoảng dài thì tìm lại theo đợt ≤ SCO_MAX_DAYS.
     """
+    if params.get("uynhiem") and params.get("invoice_type") == "may_tinh_tien":
+        # Web GDT: máy tính tiền + "Hóa đơn ủy nhiệm" hiện 0 kết quả, không gọi máy chủ
+        print("[API] Hóa đơn máy tính tiền không có loại ủy nhiệm → 0 kết quả (giống web GDT).")
+        return [], 0
+
+    try:
+        if on_rows:
+            return await _search_stream(token, params, ask_captcha, on_rows, on_wait, resume, split_sco)
+        return await _search_all(token, params, ask_captcha, split_sco)
+    except RangeTooLong:
+        if split_sco:
+            raise
+        print(f"[API] GDT từ chối khoảng dài với HĐ máy tính tiền → chia đợt ≤ {SCO_MAX_DAYS} ngày và tìm lại")
+        return await search_invoices_api(token, params, ask_captcha, on_rows, on_wait, resume, split_sco=True)
+
+
+async def _search_all(token: str, params: dict, ask_captcha, split_sco: bool) -> tuple[list[dict], int]:
+    """Tìm hết rồi trả 1 lần (không stream)."""
+
     tab   = params.get("tab", "mua_vao")
     ttxly = str(params.get("ttxly", "")).strip()
 
@@ -552,7 +718,7 @@ async def search_invoices_api(token: str, params: dict, ask_captcha=None) -> tup
         seen_ids: set = set()
         for v in ttxly_values:
             print(f"[API] -- Tất cả: đang lấy ttxly={v} --")
-            rows, total = await search_invoices_api(token, {**params, "ttxly": v}, ask_captcha)
+            rows, total = await _search_all(token, {**params, "ttxly": v}, ask_captcha, split_sco)
             new_rows = [r for r in rows if (r.get("id") or r.get("shdon")) not in seen_ids]
             seen_ids.update(r.get("id") or r.get("shdon") for r in new_rows)
             all_results.extend(new_rows)
@@ -585,7 +751,7 @@ async def search_invoices_api(token: str, params: dict, ask_captcha=None) -> tup
     # Cùng điều kiện chọn endpoint SCO với _fetch_range (ttxly=8 tự chuyển sang SCO)
     needs_captcha = _inv_type == "may_tinh_tien" or str(params.get("ttxly", "")) == "8"
 
-    if needs_captcha and tu_ngay and den_ngay:
+    if split_sco and needs_captcha and tu_ngay and den_ngay:
         chunks = [c for t1, t2 in chunks for c in _split_max_days(t1, t2, SCO_MAX_DAYS)]
         if len(chunks) > 1:
             print(f"[API] Hóa đơn máy tính tiền: GDT giới hạn ≤ {SCO_MAX_DAYS} ngày/lần → chia thành {len(chunks)} đợt")
@@ -598,9 +764,6 @@ async def search_invoices_api(token: str, params: dict, ask_captcha=None) -> tup
 
     reader = _new_captcha_reader() if needs_captcha else None
     solver = CaptchaSolver(token, ask_captcha, reader) if needs_captcha else None
-    if needs_captcha:
-        print("[API] Hóa đơn máy tính tiền: GDT yêu cầu captcha cho mỗi trang kết quả — tự giải bằng OCR.")
-
     try:
         async with httpx.AsyncClient(timeout=30, cookies=session_cookies) as client:
             for i, (t1, t2) in enumerate(chunks, 1):

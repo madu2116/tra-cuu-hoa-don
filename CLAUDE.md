@@ -18,7 +18,7 @@ Công cụ tự động tra cứu và tải hóa đơn điện tử từ cổng 
 |------|---------|
 | `server.py` | FastAPI app, 2 WebSocket endpoint: `/ws/login`, `/ws/search` |
 | `runner.py` | `run_login()` → Playwright login + bắt JWT + cookies; `run_search()` → gọi API |
-| `api_search.py` | Gọi API tìm kiếm trực tiếp, chia tháng (SCO: ≤ 10 ngày), phân trang, dedup; `CaptchaSolver` gắn captcha cho mỗi trang SCO |
+| `api_search.py` | Gọi API tìm kiếm trực tiếp, chia tháng, phân trang, dedup; `CaptchaSolver` chỉ giải captcha khi GDT đòi; SCO chỉ chia ≤ 10 ngày khi GDT từ chối |
 | `login.py` | Playwright: đóng modal, click đăng nhập, giải CAPTCHA, submit |
 | `captcha.py` | ddddocr giải CAPTCHA local (không dùng cloud API): ảnh PNG đăng nhập + `SvgCaptchaReader` cho captcha SVG tìm kiếm HĐ máy tính tiền (cần Chrome để render) |
 | `config.py` | Biến môi trường: LOGIN_URL, HEADLESS, SLOW_MO, OUTPUT_DIR |
@@ -69,7 +69,7 @@ Origin: https://hoadondientu.gdt.gov.vn
 
 **Giới hạn server:**
 - `size` tối đa = 50
-- Khoảng thời gian tối đa = 1 tháng (400 nếu vượt) — **HĐ máy tính tiền (`sco-query`): ≤ 10 ngày + captcha mỗi trang** (`&ckey=&cvalue=`, xem Changelog 2026-10-27)
+- Khoảng thời gian tối đa = 1 tháng (400 nếu vượt) — HĐ máy tính tiền (`sco-query`): 10/2026 từng giới hạn ≤ 10 ngày + captcha mỗi trang (`&ckey=&cvalue=`); 24/12/2026 web GDT đã bỏ cả hai (xem Changelog)
 - Rate limit: 429 nếu request quá nhanh → trang danh sách thử lại 4 lần (chờ 5/10/20/40 giây), chi tiết 3 lần (5/10 giây)
 
 ---
@@ -102,8 +102,8 @@ Origin: https://hoadondientu.gdt.gov.vn
 | HTTP 500 "is invalid" | `sort=tdlapdesc` (sai), thiếu `ttxly` | Đổi `sort=tdlap:desc`, luôn include `ttxly` |
 | HTTP 500 "is invalid" | `Action` header encoding sai (`%8F` thay vì `%BF`) | Fix encoding: `ki%E1%BA%BFm` |
 | HTTP 400 "không lớn hơn 1 tháng" | Search range > 1 tháng | Tự động chia thành nhiều chunk ≤ 1 tháng |
-| HTTP 500 "parameter 'ckey' ... not present" / 401 "Mã captcha không đúng." | SCO search bắt buộc captcha (10/2026) | `CaptchaSolver`: OCR → hỏi người dùng |
-| HTTP 400 "không được lớn hơn 10 ngày" | SCO search > 10 ngày (10/2026) | `_split_max_days(…, SCO_MAX_DAYS)` |
+| HTTP 500 "parameter 'ckey' ... not present" / 401 "Mã captcha không đúng." | SCO search đòi captcha (10/2026) | Gọi không captcha trước; GDT đòi thì `CaptchaSolver`: OCR → hỏi người dùng |
+| HTTP 400 "không được lớn hơn 10 ngày" | SCO search > 10 ngày (10/2026) | `RangeTooLong` → tìm lại, `_split_max_days(…, SCO_MAX_DAYS)` |
 | HTTP 500 "size phải ≤ 50" | Gửi `size=1000` | Giới hạn `size=50` |
 | Loop vô tận | Server không hỗ trợ `page` pagination, trả cùng data | Dedup bằng invoice ID, detect loop |
 | Kết quả thiếu data | `size` UI (display) override API size | Tách rời: API size=50 cứng, UI pageSize chỉ cho display |
@@ -120,6 +120,28 @@ Origin: https://hoadondientu.gdt.gov.vn
 ---
 
 ## Changelog
+
+### 2026-12-24 (phát hành v2.7)
+- Gồm hai mục bên dưới: theo web GDT mới và tìm kiếm nhiều trang.
+- `windows-portable/build_portable.ps1`: tên zip v2.7.
+
+### 2026-12-24 (GDT bỏ captcha và giới hạn 10 ngày với HĐ máy tính tiền)
+- **Quan sát trên web GDT thật** (bán ra và mua vào, máy tính tiền): không gọi `/captcha`, không gửi `ckey`, tìm 30 ngày trong 1 request.
+- App gọi **không captcha** và **cả tháng** trước. GDT đòi captcha (401 "captcha" hoặc lỗi thiếu `ckey`) thì giải như cũ; GDT trả 400 "lớn hơn 10 ngày" thì tìm lại theo đợt ≤ 10 ngày. Không xoá code cũ để GDT bật lại vẫn chạy.
+- Khi stream, đợt dài nhất gọi trước để việc từ chối xảy ra trước khi trả dòng nào; `resume` nhớ cách chia (`split`).
+- Sửa nhãn `ttxly=7`: "Đã kiểm tra **định kỳ** HĐĐT không có mã" (đúng như web GDT), cả giao diện và Excel.
+- Máy tính tiền + CCCD: giữ kết quả kiểm tra như web GDT (mua vào mặc định `ttxly==8`, bán ra giữ mục đã chọn; trước đây app bỏ).
+- Máy tính tiền + "Hóa đơn ủy nhiệm": trả 0 kết quả kèm giải thích, không gọi GDT (web GDT cũng vậy; trước đây app lờ ô này và trả tất cả). HĐ điện tử + CCCD giữ nguyên `nmcccd`, không `ttxly` (web GDT gửi `nmcmnd` và bị lỗi 500 — chủ dự án quyết định không đổi).
+- Đối chiếu form web GDT: danh sách trạng thái, kết quả kiểm tra, ký hiệu mẫu số không thiếu mục nào.
+
+### 2026-12-24 (tìm kiếm nhiều trang)
+
+- Sửa lỗi cắt âm thầm ở 10.000 HĐ/tháng (`MAX_PAGES` 200 → 2000); tải được ít hơn
+  tổng GDT báo thì cảnh báo.
+- `/ws/search` với `stream: true` gửi `rows` từng trang (kèm mốc `resume`) và `wait`
+  khi 429. Trang đầu của mọi nhóm/đợt được lấy trước để biết tổng ngay
+  (`_search_stream`). Huỷ/lỗi giữa chừng giữ phần đã tải, "Tải tiếp" gọi từ mốc đó; xuất khi
+  chưa đủ thì hỏi lại.
 
 ### 2026-12-24 (phát hành v2.6)
 

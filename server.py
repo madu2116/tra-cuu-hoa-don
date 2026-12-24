@@ -469,8 +469,9 @@ async def api_export_list(request: Request):
     invoices = body.get("invoices") or []
     if not invoices:
         return JSONResponse(status_code=400, content={"error": "Chưa có hóa đơn để xuất."})
-    data = generate_list_excel(invoices, body.get("tu_ngay", ""), body.get("den_ngay", ""),
-                               body.get("tab", "mua_vao"))
+    # Vài chục nghìn dòng mất hàng chục giây → chạy ở thread khác để app không đứng
+    data = await asyncio.to_thread(generate_list_excel, invoices, body.get("tu_ngay", ""),
+                                   body.get("den_ngay", ""), body.get("tab", "mua_vao"))
     return StreamingResponse(
         io.BytesIO(data), media_type=_XLSX_TYPE,
         headers={"Content-Disposition": 'attachment; filename="bang_ke_hoa_don.xlsx"'},
@@ -547,8 +548,26 @@ async def ws_search(ws: WebSocket):
                 return None
             return reply.get("cvalue", "")
 
-        results, total = await _run_cancellable(ws, run_search(params, ask_captcha), inbox)
-        await ws.send_json({"type": "done", "results": results, "total": total})
+        # Giao diện gửi stream:true → nhận từng trang ngay, kèm mốc để tải tiếp
+        stream = {}
+        streamed = False
+        if params.get("stream"):
+            async def on_rows(rows, total, total_known, checkpoint, part):
+                nonlocal streamed
+                streamed = True
+                await ws.send_json({"type": "rows", "rows": rows, "total": total, "part": part,
+                                    "total_known": total_known, "resume": checkpoint})
+
+            async def on_wait(seconds):
+                await ws.send_json({"type": "wait", "seconds": seconds})
+
+            stream = {"on_rows": on_rows, "on_wait": on_wait, "resume": params.get("resume")}
+
+        results, total = await _run_cancellable(ws, run_search(params, ask_captcha, **stream), inbox)
+        done = {"type": "done", "total": total}
+        if not streamed:
+            done["results"] = results
+        await ws.send_json(done)
 
     except OperationCancelled:
         await _send_cancelled(ws)

@@ -51,7 +51,7 @@ TTXLY_LABELS_BAN_RA = {
     "4": "Hóa đơn không đủ điều kiện cấp mã",
     "5": "Đã cấp mã hóa đơn",
     "6": "Cục Thuế đã nhận không mã",
-    "7": "Đã kiểm tra đăng ký HĐĐT không có mã",
+    "7": "Đã kiểm tra định kỳ HĐĐT không có mã",
     "8": "Cục Thuế đã nhận hóa đơn có mã khởi tạo từ máy tính tiền",
 }
 

@@ -83,7 +83,7 @@ async def run_login(username: str, password: str) -> tuple[str, dict]:
 
 # ── Search ─────────────────────────────────────────────────────────────────
 
-async def run_search(params: dict, ask_captcha=None) -> tuple[list[dict], int]:
+async def run_search(params: dict, ask_captcha=None, **stream) -> tuple[list[dict], int]:
     """
     Tìm kiếm hóa đơn qua API trực tiếp dùng JWT token.
     params: dict từ web UI (token, tab, các điều kiện lọc).
@@ -93,5 +93,5 @@ async def run_search(params: dict, ask_captcha=None) -> tuple[list[dict], int]:
     if not token:
         raise RuntimeError("Thiếu token — vui lòng đăng nhập trước")
 
-    results, total = await search_invoices_api(token, params, ask_captcha)
+    results, total = await search_invoices_api(token, params, ask_captcha, **stream)
     return results, total

@@ -413,7 +413,7 @@ tfoot td.sticky { z-index: 2; }
         <div class="bm-body">
           <ol>
             <li><strong>Kéo</strong> (không bấm) nút bên dưới thả vào thanh Bookmark của trình duyệt — chỉ cần làm 1 lần.</li>
-            <li>Mở tab mới, vào <code>hoadondientu.gdt.gov.vn</code>, đăng nhập bình thường như mọi khi.</li>
+            <li>Mở tab mới, vào <a href="https://hoadondientu.gdt.gov.vn" target="_blank" rel="noopener noreferrer" title="Mở trang GDT ở tab mới"><code>hoadondientu.gdt.gov.vn</code></a>, đăng nhập bình thường như mọi khi.</li>
             <li>Bấm vào bookmark vừa tạo, rồi quay lại tab này — ứng dụng tự nhận đăng nhập trong vài giây.</li>
           </ol>
           <a id="bookmarkletLink" href="javascript:void(0)" class="btn btn-primary" onclick="return false;" title="Kéo nút này lên thanh Bookmark">
@@ -600,6 +600,10 @@ tfoot td.sticky { z-index: 2; }
       <div class="results-meta" id="resultsMeta"></div>
     </div>
     <div class="card-body">
+      <div class="banner warn" id="partialBar" role="status" hidden>
+        <span id="partialText"></span>
+        <button type="button" class="btn btn-default btn-sm" id="btnResume">Tải tiếp</button>
+      </div>
       <div class="toolbar">
         <div class="filter">
           <svg class="icon"><use href="#i-search"/></svg>
@@ -756,6 +760,7 @@ const state = {
   activeWs: null,
   // Kết quả đang hiển thị + điều kiện đã dùng để tìm ra chúng (xuất Excel/PDF dùng đúng các giá trị này)
   allResults: [],
+  partial: null,           // kết quả chưa đủ: {params, meta, resume, totalKnown, mst}
   total: 0,
   resultsMeta: null,       // {tab, invoice_type, tuNgay, denNgay}
   view: [],
@@ -778,7 +783,7 @@ const TTXLY_LABEL = {
   '0': 'Cục Thuế đã nhận', '1': 'Đang tiến hành kiểm tra điều kiện cấp mã',
   '2': 'CQT từ chối hóa đơn theo từng lần phát sinh', '3': 'Hóa đơn đủ điều kiện cấp mã',
   '4': 'Hóa đơn không đủ điều kiện cấp mã', '5': 'Đã cấp mã hóa đơn', '6': 'Cục Thuế đã nhận không mã',
-  '7': 'Đã kiểm tra đăng ký HĐĐT không có mã', '8': 'Cục Thuế đã nhận hóa đơn có mã khởi tạo từ máy tính tiền',
+  '7': 'Đã kiểm tra định kỳ HĐĐT không có mã', '8': 'Cục Thuế đã nhận hóa đơn có mã khởi tạo từ máy tính tiền',
 };
 const TTXLY_OPTIONS = {
   mua_vao_hddt: ['', '5', '6'],
@@ -1105,8 +1110,7 @@ function updateDateInfo() {
     const a = parseIso($('fTuNgay').value), b = parseIso($('fDenNgay').value);
     const days = Math.round((b - a) / 864e5) + 1;
     let note = '';
-    if (state.invoice_type === 'may_tinh_tien' && days > 10) note = ` — tự chia thành ${Math.ceil(days / 10)} đợt ≤ 10 ngày.`;
-    else if (state.invoice_type === 'hddt' && (a.getMonth() !== b.getMonth() || a.getFullYear() !== b.getFullYear())) note = ' — tự chia theo từng tháng.';
+    if ((a.getMonth() !== b.getMonth() || a.getFullYear() !== b.getFullYear())) note = ' — tự chia theo từng tháng.';
     info.className = 'hint';
     info.textContent = `Từ ${fmtDMY(a)} đến ${fmtDMY(b)} (${days} ngày)${note}`;
   }
@@ -1145,6 +1149,7 @@ function updateControls() {
   $('btnExport').title = why || 'Mỗi mặt hàng một dòng (lấy chi tiết từng hóa đơn)';
   $('btnPrintPdf').title = why || 'Tạo PDF để xem và in';
   $('btnXml').title = why || 'Tải file XML gốc của từng hóa đơn, nén ZIP';
+  renderPartial();
 }
 
 // Dòng đã tích (theo thứ tự kết quả); không tích gì thì các nút xuất lấy tất cả
@@ -1258,9 +1263,36 @@ $('searchForm').addEventListener('submit', e => {
   doSearch();
 });
 
-function doSearch() {
+// Khóa nhận ra cùng một hóa đơn khi tải tiếp
+const rowKey = r => r.id || `${r.nbmst}|${r.khmshdon}|${r.khhdon}|${r.shdon}`;
+const num = n => Number(n || 0).toLocaleString('vi-VN');
+
+// Kết quả chưa đủ: hiện cảnh báo + nút Tải tiếp
+function renderPartial() {
+  const p = state.partial;
+  $('partialBar').hidden = !p || state.busy === 'search';
+  if (!p) return;
+  const have = state.allResults.length;
+  $('partialText').textContent = p.resume
+    ? `⚠ Danh sách chưa đủ: đã tải ${num(have)}` + (p.totalKnown ? ` / ${num(state.total)} hóa đơn.` : ' hóa đơn, còn phần chưa tải.')
+    : `⚠ GDT báo ${num(state.total)} hóa đơn nhưng chỉ trả về ${num(have)}. Thử tìm lại hoặc thu hẹp khoảng ngày.`;
+  $('btnResume').hidden = !p.resume;
+  $('btnResume').disabled = !!state.busy || !state.token || p.mst !== state.mst;
+}
+async function confirmPartial() {
+  if (!state.partial || pickedRows().length) return true;   // tự tích chọn thì biết mình xuất gì
+  return uiConfirm('Danh sách chưa đủ, vẫn xuất?',
+    `File sẽ chỉ có ${num(exportRows().length)} hóa đơn` + (state.partial.totalKnown ? `, trong khi GDT báo ${num(state.total)}` : '') + '. Số tổng trong file sẽ thiếu.',
+    'Xuất phần đang có');
+}
+$('btnResume').addEventListener('click', () => { if (!$('btnResume').disabled) doSearch(state.partial); });
+
+// more = state.partial khi bấm Tải tiếp (giữ dòng đã có, tìm tiếp từ mốc đã lưu)
+function doSearch(more) {
+  if (more) return runSearch(more.params, more.meta, more);
   const tuNgay = toApiDate($('fTuNgay').value), denNgay = toApiDate($('fDenNgay').value);
-  const meta = { tab: state.tab, invoice_type: state.invoice_type, tuNgay, denNgay };
+  const meta = { tab: state.tab, invoice_type: state.invoice_type, tuNgay, denNgay,
+                 scoDelegated: state.invoice_type === 'may_tinh_tien' && $('fUyNhiem').checked };
   const params = {
     token: state.token, cookies: state.cookies, tab: state.tab, invoice_type: state.invoice_type,
     nmmst:    state.tab === 'ban_ra'  ? $('fNmmst').value.trim() : '',
@@ -1275,10 +1307,50 @@ function doSearch() {
     khhdon:   $('fKhhdon').value.trim(),
     uynhiem:  $('fUyNhiem').checked ? 1 : 0,
     size:     50,
+    stream:   true,
+  };
+  runSearch(params, meta, null);
+}
+
+function runSearch(params, meta, more) {
+  const tuNgay = meta.tuNgay, denNgay = meta.denNgay;
+  // Phiên có thể đã đăng nhập lại từ lần trước → luôn dùng token hiện tại
+  params = { ...params, token: state.token, cookies: state.cookies, resume: more ? more.resume : undefined };
+  let shown = !!more;            // bảng đã chuyển sang kết quả của lần tìm này chưa
+  let resume = more ? more.resume : null;
+  let totalKnown = more ? more.totalKnown : false;
+  let seen = new Set(more ? state.allResults.map(rowKey) : []);
+  const t0 = Date.now(), had = more ? state.allResults.length : 0;
+
+  const takeRows = (rows, part = 0) => {
+    if (!shown) {
+      shown = true;
+      state.allResults = [];
+      state.selected.clear();
+      state.resultsMeta = meta;
+      state.partial = null;
+      state.currentPage = 1;
+      state.filter = '';
+      $('quickFilter').value = '';
+    }
+    for (const r of rows) {
+      const k = rowKey(r);
+      if (!seen.has(k)) { seen.add(k); r._part = part; state.allResults.push(r); }
+    }
+    // Trang đầu của mọi nhóm về trước → xếp lại theo nhóm/đợt cho đúng thứ tự
+    state.allResults.sort((a, b) => (a._part || 0) - (b._part || 0));
+  };
+  // Dừng giữa chừng (huỷ, lỗi, mất kết nối): giữ phần đã tải
+  const keepPartial = () => {
+    if (!shown) return '';
+    state.partial = { params, meta, resume, totalKnown, mst: state.mst };
+    renderResults();
+    return ` Đã giữ ${num(state.allResults.length)} hóa đơn đã tải, bấm “Tải tiếp” để lấy phần còn lại.`;
   };
 
   startOp('search', 'Đang tìm kiếm…', `${TAB_LABEL[meta.tab]} · ${TYPE_LABEL[meta.invoice_type]} · ${tuNgay} – ${denNgay}`, true);
-  appendLog('Gửi yêu cầu tìm kiếm...');
+  appendLog(more ? 'Tải tiếp từ chỗ đã dừng...' : 'Gửi yêu cầu tìm kiếm...');
+  renderPartial();
 
   const ws = new WebSocket(wsUrl('/ws/search'));
   state.activeWs = ws;
@@ -1288,45 +1360,78 @@ function doSearch() {
     const msg = JSON.parse(data);
     if (msg.type === 'log') {
       appendLog(msg.text);
-      $('statusText').textContent = msg.text.replace(/^\[[A-Za-z]+\]\s*/, '');
+      if (!shown) $('statusText').textContent = msg.text.replace(/^\[[A-Za-z]+\]\s*/, '');
+    } else if (msg.type === 'rows') {
+      const first = !shown;
+      takeRows(msg.rows, msg.part);
+      resume = msg.resume;
+      totalKnown = msg.total_known;
+      state.total = msg.total;
+      const have = state.allResults.length, got = have - had;
+      let text = `Đã tải ${num(have)}` + (totalKnown ? ` / ${num(state.total)} hóa đơn` : ' hóa đơn (đang đếm tổng số…)');
+      if (totalKnown && got >= 150 && state.total > have) {
+        const min = Math.ceil((Date.now() - t0) / got * (state.total - have) / 60000);
+        text += ` · còn khoảng ${min} phút`;
+      }
+      setStatus('running', 'Đang tải…', text);
+      setProgress(have, totalKnown ? state.total : 0);
+      renderResults();
+      if (first) {
+        rememberCompanyName(meta.tab, state.allResults);
+        $('resultsCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    } else if (msg.type === 'wait') {
+      setStatus('running', 'Đang chờ GDT', `GDT giới hạn tốc độ, chờ ${msg.seconds} giây rồi tự tải tiếp.` + (shown ? ` Đã tải ${num(state.allResults.length)} hóa đơn.` : ''));
     } else if (msg.type === 'captcha') {
       showCaptcha(ws, msg);
     } else if (msg.type === 'cancelled') {
       finished = true;
       hideCaptcha();
       appendLog('Đã huỷ tìm kiếm theo yêu cầu.', 'l-warn');
-      endOp('warn', 'Đã huỷ', 'Đã huỷ tìm kiếm.' + (state.resultsMeta ? ' Bảng bên dưới vẫn là kết quả lần tìm trước.' : ''));
+      state.busy = null;
+      const kept = keepPartial();
+      endOp('warn', 'Đã huỷ', 'Đã huỷ tìm kiếm.' + (kept || (state.resultsMeta ? ' Bảng bên dưới vẫn là kết quả lần tìm trước.' : '')));
       ws.close();
     } else if (msg.type === 'done') {
       finished = true;
       hideCaptcha();
-      state.allResults = msg.results || [];
-      state.selected.clear();
+      // results chỉ có khi server không stream từng trang (vd. không có trang nào)
+      takeRows(msg.results || []);
       state.total = msg.total ?? state.allResults.length;
-      state.resultsMeta = meta;
-      state.currentPage = 1;
-      state.filter = '';
-      $('quickFilter').value = '';
+      const have = state.allResults.length;
+      const short = have < state.total;
+      state.partial = short ? { params, meta, resume: null, totalKnown: true, mst: state.mst } : null;
       rememberCompanyName(meta.tab, state.allResults);
-      appendLog(`✓ Tìm được ${state.total} hóa đơn.`, 'l-done');
-      endOp('done', `${state.total} kết quả`, `Tìm xong: ${state.total} hóa đơn (${TAB_LABEL[meta.tab]} · ${TYPE_LABEL[meta.invoice_type]} · ${tuNgay} – ${denNgay}).`);
+      appendLog(`✓ Tìm được ${have} hóa đơn.`, short ? 'l-warn' : 'l-done');
+      const where = `${TAB_LABEL[meta.tab]} · ${TYPE_LABEL[meta.invoice_type]} · ${tuNgay} – ${denNgay}`;
+      state.busy = null;
       renderResults();
-      $('resultsCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (short) endOp('warn', 'Thiếu dữ liệu', `Chỉ tải được ${num(have)} / ${num(state.total)} hóa đơn (${where}).`);
+      else endOp('done', `${state.total} kết quả`, `Tìm xong: ${state.total} hóa đơn (${where}).`);
+      if (!more) $('resultsCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
       ws.close();
     } else if (msg.type === 'error') {
       finished = true;
       hideCaptcha();
+      state.busy = null;
+      const kept = keepPartial();
       if (/huỷ|hủy/i.test(msg.text)) {
         appendLog(msg.text, 'l-warn');
-        endOp('warn', 'Đã huỷ', msg.text);
+        endOp('warn', 'Đã huỷ', msg.text + kept);
       } else {
         appendLog('✗ ' + msg.text, 'l-err');
-        endOp('error', 'Lỗi', msg.text);
+        endOp('error', 'Lỗi', msg.text + kept);
       }
       ws.close();
     }
   };
-  ws.onclose = () => { if (!finished && state.busy === 'search') { hideCaptcha(); endOp('error', 'Lỗi', 'Mất kết nối tới ứng dụng khi đang tìm kiếm.'); } };
+  ws.onclose = () => {
+    if (finished || state.busy !== 'search') return;
+    hideCaptcha();
+    state.busy = null;
+    const kept = keepPartial();
+    endOp('error', 'Lỗi', 'Mất kết nối tới ứng dụng khi đang tìm kiếm.' + kept);
+  };
 }
 
 // Tên công ty của tài khoản đang dùng — lấy từ kết quả (mua vào: người mua = mình; bán ra: người bán = mình)
@@ -1527,11 +1632,15 @@ function renderResults() {
   const f = state.filter.trim();
   $('resultCount').innerHTML = f
     ? `Khớp <strong>${rows.length}</strong> / ${state.allResults.length} hóa đơn`
-    : `Có <strong>${state.total ?? rows.length}</strong> hóa đơn`;
+    : state.partial || state.busy === 'search'
+      ? `Đã tải <strong>${num(state.allResults.length)}</strong> hóa đơn`
+      : `Có <strong>${state.total ?? rows.length}</strong> hóa đơn`;
 
   if (!slice.length) {
     $('resultBody').innerHTML = `<tr><td colspan="${cols.length}" class="no-data">${
-      state.allResults.length ? 'Không có hóa đơn nào khớp ô lọc nhanh.' : 'Không tìm thấy hóa đơn nào với điều kiện đã chọn.'}</td></tr>`;
+      state.allResults.length ? 'Không có hóa đơn nào khớp ô lọc nhanh.'
+      : state.resultsMeta?.scoDelegated ? 'Cổng thuế không có hóa đơn ủy nhiệm ở loại máy tính tiền. Bỏ tích “Hóa đơn ủy nhiệm” rồi tìm lại.'
+      : 'Không tìm thấy hóa đơn nào với điều kiện đã chọn.'}</td></tr>`;
   } else {
     $('resultBody').innerHTML = slice.map((r, i) => {
       const isVoid = TTHAI_VOID.has(String(r.tthai));
@@ -1689,7 +1798,7 @@ function download(href, filename) {
 }
 
 $('btnExport').addEventListener('click', async () => {
-  if ($('btnExport').disabled || !await confirmLarge('Xuất Excel chi tiết', 1.2)) return;
+  if ($('btnExport').disabled || !await confirmPartial() || !await confirmLarge('Xuất Excel chi tiết', 1.2)) return;
   runExport({
     kind: 'excel', path: '/ws/export-excel', label: 'xuất Excel',
     extra: m => ({ tu_ngay: m.tuNgay || '', den_ngay: m.denNgay || '' }),
@@ -1702,14 +1811,14 @@ $('btnExport').addEventListener('click', async () => {
         endOp('warn', 'Thiếu dữ liệu', `Đã tải Excel nhưng thiếu ${msg.total_search - msg.total_detail}/${msg.total_search} hóa đơn: ${(msg.failed || []).join(', ')}. Thử xuất lại sau ít phút.`);
         toggleLog(true);
       } else {
-        endOp('done', 'Hoàn tất', `Đã xuất Excel ${msg.total_detail} hóa đơn (${msg.total_rows} dòng hàng) — file đang tải về.`);
+        endOp('done', 'Hoàn tất', `Đã xuất Excel ${msg.total_detail} hóa đơn (${msg.total_rows} dòng hàng) — xem trong mục Tải xuống (Ctrl+J).`);
       }
     },
   });
 });
 
 $('btnPrintPdf').addEventListener('click', async () => {
-  if ($('btnPrintPdf').disabled || !await confirmLarge('Tạo PDF', 1)) return;
+  if ($('btnPrintPdf').disabled || !await confirmPartial() || !await confirmLarge('Tạo PDF', 1)) return;
   runExport({
     kind: 'pdf', path: '/ws/print-pdf', label: 'tạo PDF',
     extra: () => ({}),
@@ -1725,13 +1834,13 @@ $('btnPrintPdf').addEventListener('click', async () => {
       }
       const warned = [...$('logConsole').children].some(d => d.className === 'l-warn' || d.className === 'l-err');
       endOp(warned ? 'warn' : 'done', warned ? 'Xong, có cảnh báo' : 'Hoàn tất',
-        `Đã tạo PDF${zip ? ` (${msg.batches} file, nén ZIP)` : ''} — file đang tải về.` + (warned ? ' Một số hóa đơn có cảnh báo, xem nhật ký.' : ''));
+        `Đã tạo PDF${zip ? ` (${msg.batches} file, nén ZIP)` : ''} — xem trong mục Tải xuống (Ctrl+J).` + (warned ? ' Một số hóa đơn có cảnh báo, xem nhật ký.' : ''));
     },
   });
 });
 
 $('btnXml').addEventListener('click', async () => {
-  if ($('btnXml').disabled || !await confirmLarge('Tải XML', 0.7)) return;
+  if ($('btnXml').disabled || !await confirmPartial() || !await confirmLarge('Tải XML', 0.7)) return;
   runExport({
     kind: 'xml', path: '/ws/download-xml', label: 'tải XML',
     extra: () => ({}),
@@ -1743,7 +1852,7 @@ $('btnXml').addEventListener('click', async () => {
         endOp('warn', 'Thiếu dữ liệu', `Đã tải ${msg.count} file XML, thiếu ${failed.length} hóa đơn (danh sách nằm trong file ZIP). Thử tải lại sau ít phút.`);
         toggleLog(true);
       } else {
-        endOp('done', 'Hoàn tất', msg.count === 1 ? 'Đang tải về file XML.' : `Đã tạo ZIP gồm ${msg.count} file XML — file đang tải về.`);
+        endOp('done', 'Hoàn tất', msg.count === 1 ? 'Đã tải về 1 file XML — xem trong mục Tải xuống (Ctrl+J).' : `Đã tạo ZIP gồm ${msg.count} file XML — xem trong mục Tải xuống (Ctrl+J).`);
       }
     },
   });
@@ -1774,7 +1883,7 @@ $('resultBody').addEventListener('click', e => {
       if (tab && !tab.closed) { tab.location = url + '?inline=1'; text = `Đã mở hóa đơn số ${row.shdon} ở tab mới.`; }
       else {
         download(url, '');
-        text = (act === 'view' ? 'Không mở được tab mới nên đã tải về: ' : 'Đang tải về ') + `hóa đơn số ${row.shdon}.`;
+        text = (act === 'view' ? 'Không mở được tab mới nên đã tải về' : 'Đã tải về') + ` 1 hóa đơn (số ${row.shdon}) — xem trong mục Tải xuống (Ctrl+J).`;
       }
       endOp(warned ? 'warn' : 'done', warned ? 'Xong, có cảnh báo' : 'Hoàn tất', text + (warned ? ' Xem nhật ký.' : ''));
       toast(text, warned ? '' : 'ok');
@@ -1785,10 +1894,13 @@ $('resultBody').addEventListener('click', e => {
 const LIST_KEYS = ['khmshdon', 'khhdon', 'shdon', 'tdlap', 'nky', 'nbmst', 'nbten', 'nmmst', 'nmten',
   'tgtcthue', 'tgtthue', 'ttcktmai', 'tgtphi', 'tgtttbso', 'dvtte', 'tgia', 'tthai', 'ttxly'];
 $('btnList').addEventListener('click', async () => {
-  if ($('btnList').disabled) return;
+  if ($('btnList').disabled || !await confirmPartial()) return;
   const meta = state.resultsMeta;
   const invoices = exportRows().map(r => Object.fromEntries(LIST_KEYS.map(k => [k, r[k] ?? null])));
   $('btnList').disabled = true;
+  const big = invoices.length > 2000;   // tạo file lâu → phải báo đang làm
+  if (big) startOp('excel', 'Đang tạo file…', `Đang tạo bảng kê ${num(invoices.length)} hóa đơn, có thể mất vài chục giây.`, false);
+  let failed = false;
   try {
     const res = await fetch('/api/export-list', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -1798,10 +1910,13 @@ $('btnList').addEventListener('click', async () => {
     const url = URL.createObjectURL(await res.blob());
     download(url, 'bang_ke_hoa_don.xlsx');
     setTimeout(() => URL.revokeObjectURL(url), 10000);
-    toast(`Đã xuất bảng kê ${invoices.length} hóa đơn — file đang tải về.`, 'ok');
+    toast(`Đã xuất bảng kê ${invoices.length} hóa đơn — xem trong mục Tải xuống (Ctrl+J).`, 'ok');
   } catch (e) {
+    failed = true;
     toast('Không xuất được bảng kê: ' + e.message, 'err');
   } finally {
+    if (big) endOp(failed ? 'error' : 'done', failed ? 'Lỗi' : 'Hoàn tất',
+      failed ? 'Không xuất được bảng kê.' : `Đã xuất bảng kê ${num(invoices.length)} hóa đơn — xem trong mục Tải xuống (Ctrl+J).`);
     updateControls();
   }
 });

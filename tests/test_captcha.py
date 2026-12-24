@@ -100,6 +100,17 @@ class _Reader:
         self.closed = True
 
 
+def _demanding(ask, reader):
+    """Solver khi GDT đang đòi captcha."""
+    solver = CaptchaSolver("tok", ask, reader)
+    solver.required = True
+    return solver
+
+
+_NO_CKEY = '{"message":"Required request parameter \'ckey\' for method parameter type String is not present"}'
+_TOO_LONG = '{"message":"Khoảng thời gian tìm kiếm không được lớn hơn 10 ngày."}'
+
+
 def _ctx(client, solver=None):
     return {"url": api_search.API_BASE + "/sco-query/invoices/purchase",
             "headers": {"Authorization": "Bearer tok"}, "search": "tdlap=ge=01/09/2026T00:00:00",
@@ -241,19 +252,19 @@ class TestFetchPageCaptcha:
 
     def test_sco_url_has_ckey_and_cvalue(self):
         client = _Client([_page_resp()])
-        solver = CaptchaSolver("tok", None, _Reader(["ABC123"]))
+        solver = _demanding(None, _Reader(["ABC123"]))
         rows, total, _ = _run(_fetch_page(_ctx(client, solver)))
         assert rows == [{"id": "a"}]
         assert client.search_urls[0].endswith("&ckey=key1&cvalue=ABC123")
 
     def test_state_kept_before_captcha_params(self):
         client = _Client([_page_resp()])
-        _run(_fetch_page(_ctx(client, CaptchaSolver("tok", None, _Reader(["ABC123"]))), state="ST1"))
+        _run(_fetch_page(_ctx(client, _demanding(None, _Reader(["ABC123"]))), state="ST1"))
         assert "&state=ST1&ckey=key1&cvalue=ABC123" in client.search_urls[0]
 
     def test_wrong_captcha_retries_with_new_captcha(self):
         client = _Client([_resp(401, text=_WRONG_CAPTCHA), _page_resp()])
-        solver = CaptchaSolver("tok", None, _Reader(["WRONG1", "RIGHT1"]))
+        solver = _demanding(None, _Reader(["WRONG1", "RIGHT1"]))
         rows, _, _ = _run(_fetch_page(_ctx(client, solver)))
         assert rows
         assert client.search_urls[0].endswith("ckey=key1&cvalue=WRONG1")
@@ -263,7 +274,7 @@ class TestFetchPageCaptcha:
         """Bẫy: GDT trả 401 cho captcha sai — không được báo "Token hết hạn"."""
         ask = AsyncMock(return_value="USER11")
         client = _Client([_resp(401, text=_WRONG_CAPTCHA)] * 2 + [_page_resp()])
-        solver = CaptchaSolver("tok", ask, _Reader(["OCR111", "OCR222"]))
+        solver = _demanding(ask, _Reader(["OCR111", "OCR222"]))
         rows, _, _ = _run(_fetch_page(_ctx(client, solver)))
         assert rows
         ask.assert_awaited_once()
@@ -271,18 +282,18 @@ class TestFetchPageCaptcha:
     def test_real_token_expired_still_raises(self):
         client = _Client([_resp(401, text='{"message":"Unauthorized"}')])
         with pytest.raises(RuntimeError, match="Token hết hạn"):
-            _run(_fetch_page(_ctx(client, CaptchaSolver("tok", None, _Reader(["ABC123"])))))
+            _run(_fetch_page(_ctx(client, _demanding(None, _Reader(["ABC123"])))))
 
     def test_gives_up_after_max_attempts(self):
         ask = AsyncMock(return_value="USER11")
         client = _Client([_resp(401, text=_WRONG_CAPTCHA)] * CAPTCHA_MAX_ATTEMPTS)
         with pytest.raises(RuntimeError, match=str(CAPTCHA_MAX_ATTEMPTS)):
-            _run(_fetch_page(_ctx(client, CaptchaSolver("tok", ask, None))))
+            _run(_fetch_page(_ctx(client, _demanding(ask, None))))
 
     def test_429_retry_uses_new_captcha(self):
         """Bản cũ retry 429 bằng URL thiếu captcha → chắc chắn lỗi với SCO."""
         client = _Client([_resp(429), _page_resp()])
-        _run(_fetch_page(_ctx(client, CaptchaSolver("tok", None, _Reader(["AAA111", "BBB222"])))))
+        _run(_fetch_page(_ctx(client, _demanding(None, _Reader(["AAA111", "BBB222"])))))
         assert client.search_urls[1].endswith("ckey=key2&cvalue=BBB222")
 
     def test_429_several_times_waits_longer_each_time(self):
@@ -335,36 +346,59 @@ class TestSearchInvoicesApiCaptcha:
 
     _BASE = {"tab": "mua_vao", "tu_ngay": "01/09/2026", "den_ngay": "10/09/2026"}
 
-    def test_sco_every_page_gets_captcha(self):
+    _SCO = {"invoice_type": "may_tinh_tien", "ttxly": "8"}
+
+    def test_sco_no_captcha_while_gdt_does_not_ask(self):
         pages = [_page_resp([{"id": "1"}], total=2, state="S2"), _page_resp([{"id": "2"}], total=2)]
-        (rows, total), client, reader = self._search({**self._BASE, "invoice_type": "may_tinh_tien", "ttxly": "8"}, pages)
-        assert len(rows) == 2
-        assert all("ckey=" in u for u in client.search_urls)
-        assert client.captcha_calls == 2
+        (rows, _), client, reader = self._search({**self._BASE, **self._SCO}, pages)
+        assert len(rows) == 2 and client.captcha_calls == 0
+        assert not any("ckey=" in u for u in client.search_urls)
         assert reader.closed
+
+    @pytest.mark.parametrize("refusal", [_resp(500, text=_NO_CKEY), _resp(401, text=_WRONG_CAPTCHA)])
+    def test_sco_solves_captcha_once_gdt_asks_and_keeps_doing_it(self, refusal):
+        pages = [refusal, _page_resp([{"id": "1"}], total=2, state="S2"), _page_resp([{"id": "2"}], total=2)]
+        (rows, _), client, _ = self._search({**self._BASE, **self._SCO}, pages)
+        assert len(rows) == 2 and client.captcha_calls == 2
+        assert ["ckey=" in u for u in client.search_urls] == [False, True, True]
+
+    def test_sco_other_500_is_not_taken_as_captcha_demand(self):
+        with pytest.raises(RuntimeError, match="500"):
+            self._search({**self._BASE, **self._SCO}, [_resp(500, text="boom")])
 
     def test_hddt_no_captcha(self):
         (rows, _), client, reader = self._search({**self._BASE, "invoice_type": "hddt", "ttxly": "5"}, [_page_resp()])
         assert rows and client.captcha_calls == 0
 
-    def test_ban_ra_ttxly_8_switches_to_sco_with_captcha(self):
-        """ttxly=8 tự chuyển endpoint SCO (_fetch_range) → cũng phải có captcha."""
+    def test_ban_ra_ttxly_8_switches_to_sco(self):
+        """ttxly=8 tự chuyển endpoint SCO (_fetch_range)."""
         params = {**self._BASE, "tab": "ban_ra", "invoice_type": "hddt", "ttxly": "8"}
         (rows, _), client, reader = self._search(params, [_page_resp()])
-        assert "/sco-query/" in client.search_urls[0] and "ckey=" in client.search_urls[0]
+        assert "/sco-query/" in client.search_urls[0]
 
-    def test_sco_month_split_into_10_day_chunks(self):
-        """GDT 400 "Khoảng thời gian tìm kiếm không được lớn hơn 10 ngày." (SCO)."""
-        params = {**self._BASE, "den_ngay": "30/09/2026", "invoice_type": "may_tinh_tien", "ttxly": "8"}
-        pages = [_page_resp([{"id": str(i)}]) for i in range(3)]
+    def test_sco_month_searched_in_one_request(self):
+        params = {**self._BASE, "den_ngay": "30/09/2026", **self._SCO}
+        (_, _), client, _ = self._search(params, [_page_resp()])
+        assert len(client.search_urls) == 1
+        assert "tdlap=ge=01/09/2026T00:00:00;tdlap=le=30/09/2026T23:59:59" in client.search_urls[0]
+
+    def test_sco_month_split_only_when_gdt_refuses(self):
+        """GDT 400 "không được lớn hơn 10 ngày" → tìm lại theo đợt."""
+        params = {**self._BASE, "den_ngay": "30/09/2026", **self._SCO}
+        pages = [_resp(400, text=_TOO_LONG)] + [_page_resp([{"id": str(i)}]) for i in range(3)]
         (rows, total), client, _ = self._search(params, pages)
-        assert len(rows) == 3
-        bounds = [u.split("search=")[1].split(";ttxly")[0] for u in client.search_urls]
+        assert len(rows) == 3 and total == 3
+        bounds = [u.split("search=")[1].split(";ttxly")[0] for u in client.search_urls[1:]]
         assert bounds == [
             "tdlap=ge=01/09/2026T00:00:00;tdlap=le=10/09/2026T23:59:59",
             "tdlap=ge=11/09/2026T00:00:00;tdlap=le=20/09/2026T23:59:59",
             "tdlap=ge=21/09/2026T00:00:00;tdlap=le=30/09/2026T23:59:59",
         ]
+
+    def test_sco_refused_even_after_split_raises(self):
+        params = {**self._BASE, "den_ngay": "30/09/2026", **self._SCO}
+        with pytest.raises(RuntimeError, match="10 ngày"):
+            self._search(params, [_resp(400, text=_TOO_LONG)] * 2)
 
     def test_hddt_month_not_split(self):
         params = {**self._BASE, "den_ngay": "30/09/2026", "invoice_type": "hddt", "ttxly": "5"}
@@ -375,7 +409,7 @@ class TestSearchInvoicesApiCaptcha:
         cass = _resp(500, text='{"message":"Cassandra timeout during read query at consistency LOCAL_ONE"}')
         (rows, _), client, _ = self._search({**self._BASE, "invoice_type": "may_tinh_tien", "ttxly": "8"},
                                             [cass, _page_resp()])
-        assert rows and client.captcha_calls == 2
+        assert rows and len(client.search_urls) == 2
 
     def test_reader_closed_on_error(self):
         pages = [_resp(500, text="boom")]
