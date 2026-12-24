@@ -121,6 +121,10 @@ Origin: https://hoadondientu.gdt.gov.vn
 
 ## Changelog
 
+### 2026-12-24 (phát hành v2.6)
+
+- `windows-portable/build_portable.ps1`: tên zip v2.6.
+
 ### 2026-12-24 (PDF báo thiếu, hỏi lại khi xuất nhiều, tích chọn)
 
 - `generate_and_merge_pdfs(missing=[...])` → message `done` có `count`/`failed`,
