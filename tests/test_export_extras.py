@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 import pdf_export  # noqa: E402
 import server  # noqa: E402
 from api_search import CaptchaCancelled  # noqa: E402
+from pathlib import Path  # noqa: E402
 from excel_export import LIST_COLUMNS, generate_list_excel  # noqa: E402
 
 
@@ -233,6 +234,18 @@ def _cell(ws, row, header):
 
 class TestListExcel:
 
+    def test_page_sends_every_field_the_list_needs(self):
+        """Lỗi 24/12: thêm cột ở excel_export mà quên LIST_KEYS → cột trống."""
+        import inspect
+        import re
+        import excel_export
+        page = (Path(excel_export.__file__).parent / "templates" / "index.html").read_text(encoding="utf-8")
+        sent = set(re.findall(r"'(\w+)'", re.search(r"const LIST_KEYS = \[(.*?)\];", page, re.S).group(1)))
+        source = inspect.getsource(excel_export.generate_list_excel)
+        needed = set(re.findall(r'inv\.get\("(\w+)"', source)) | set(excel_export._LIST_MONEY_KEYS)
+        assert needed - sent == set()
+
+
     def test_values_and_total(self):
         ws = _sheet([_inv("1", tgtcthue=100, tgtthue=8, tgtttbso=108, tthai=1, ttxly=5),
                      _inv("2", tgtcthue=200, tgtthue=16, tgtttbso=216, tthai=1, ttxly=5)])
@@ -248,6 +261,22 @@ class TestListExcel:
                      _inv("2", tgtttbso=50, tthai=6)])
         assert _cell(ws, 5, "Tổng thanh toán").value == 0
         assert _cell(ws, 5, "Tiền chưa thuế").value == 0
+        assert _cell(ws, 6, "Tổng thanh toán").value == 0
+
+    def test_address_and_citizen_id_columns_keep_leading_zeros(self):
+        ws = _sheet([_inv("1", nbdchi="Số 1 phố Thử", nmcccd="001000000001"), _inv("2")])
+        assert _cell(ws, 5, "Địa chỉ người bán").value == "Số 1 phố Thử"
+        assert _cell(ws, 5, "Căn cước công dân").value == "001000000001"
+        assert _cell(ws, 5, "Căn cước công dân").data_type == "s"
+        assert _cell(ws, 6, "Căn cước công dân").value in ("", None)
+
+    def test_missing_money_is_blank_not_zero(self):
+        ws = _sheet([_inv("1", tgtttbso=420000, ttcktmai=0),
+                     _inv("2", tgtcthue=None, tgtthue="", tgtttbso=10, tthai=6)])
+        for row in (5, 6):
+            assert _cell(ws, row, "Tiền chưa thuế").value is None
+            assert _cell(ws, row, "Tiền thuế").value is None
+        assert _cell(ws, 5, "Chiết khấu").value == 0
         assert _cell(ws, 6, "Tổng thanh toán").value == 0
 
     def test_formula_like_name_stays_text(self):
@@ -379,3 +408,17 @@ class TestPdfMissing:
         out = asyncio.new_event_loop().run_until_complete(
             pdf_export.generate_and_merge_pdfs("t", {}, [_inv("2"), _inv("3")], missing=lost))
         assert out == [] and lost == ["C26TAA/2", "C26TAA/3"]
+
+
+def test_invoice_fee_is_counted_once_across_lines():
+    """Lỗi 24/12: hóa đơn 2 dòng hàng, phí 20.000 bị cộng thành 40.000."""
+    from openpyxl import load_workbook
+    from excel_export import generate_excel
+
+    lines = [{"ten": "A", "thtien": 100000}, {"ten": "B", "thtien": 50000}]
+    invoices = [_inv("1", tgtphi=20000, tgtttbso=170000, hdhhdvu=lines),
+                _inv("2", tgtphi=5000, tgtttbso=155000, hdhhdvu=lines),
+                _inv("3", tgtphi=20000, tgtttbso=108, tthai=6, hdhhdvu=lines)]
+    data, _ = generate_excel(invoices, "01/12/2026", "24/12/2026")
+    ws = load_workbook(io.BytesIO(data)).active
+    assert [ws.cell(row=r, column=19).value for r in range(7, 13)] == [20000, 0, 5000, 0, 0, 0]

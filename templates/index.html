@@ -583,6 +583,7 @@ tfoot td.sticky { z-index: 2; }
         <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBar"><div></div></div>
         <span class="progress-text" id="progressText"></span>
       </div>
+      <div class="banner warn" id="largeBar" role="status" hidden></div>
       <div class="log-panel" id="logPanel" hidden>
         <div class="log-actions">
           <button class="btn btn-default btn-sm" id="btnCopyLog" type="button"><svg class="icon"><use href="#i-copy"/></svg> Sao chép</button>
@@ -1033,9 +1034,6 @@ function switchInvoiceType(type) {
   state.invoice_type = type;
   setTabGroup('type', type);
   rebuildTtxly();
-  $('typeHint').textContent = type === 'may_tinh_tien'
-    ? 'GDT bắt nhập mã xác nhận mỗi trang (app tự giải, chỉ hỏi bạn khi không đọc được).'
-    : '';
   updateDateInfo();
 }
 
@@ -1165,7 +1163,22 @@ function setStatus(kind, badgeText, text) {
   b.innerHTML = (BADGE[kind][1] ? '<span class="spinner" aria-hidden="true"></span>' : '') + esc(badgeText);
   if (text !== undefined) $('statusText').textContent = text;
 }
+function fmtMinutes(min) {
+  if (min < 60) return `${min} phút`;
+  return `${Math.floor(min / 60)} giờ` + (min % 60 ? ` ${min % 60} phút` : '');
+}
+
+// Tìm ra quá nhiều hóa đơn: báo trước thời gian, không chặn việc tải
+const LARGE_SEARCH = 2000;
+function showLargeNotice(total, have) {
+  const min = Math.max(1, Math.ceil((total - have) / 50 * 2 / 60));   // ~2 giây mỗi trang 50 HĐ
+  $('largeBar').textContent = `Có ${num(total)} hóa đơn, còn cần ít nhất ${fmtMinutes(min)} để tải hết (lâu hơn nếu GDT giới hạn tần suất). `
+    + 'Để máy không ngủ và giữ tab này mở. Muốn nhanh hơn, bấm Huỷ rồi tìm theo khoảng ngày ngắn hơn.';
+  $('largeBar').hidden = false;
+}
+
 function startOp(kind, badgeText, text, cancellable) {
+  $('largeBar').hidden = true;
   state.busy = kind;
   $('statusCard').hidden = false;
   $('logConsole').innerHTML = '';
@@ -1178,6 +1191,7 @@ function startOp(kind, badgeText, text, cancellable) {
   updateControls();
 }
 function endOp(kind, badgeText, text) {
+  $('largeBar').hidden = true;
   state.busy = null;
   state.activeWs = null;
   $('btnCancelOp').hidden = true;
@@ -1371,10 +1385,12 @@ function runSearch(params, meta, more) {
       let text = `Đã tải ${num(have)}` + (totalKnown ? ` / ${num(state.total)} hóa đơn` : ' hóa đơn (đang đếm tổng số…)');
       if (totalKnown && got >= 150 && state.total > have) {
         const min = Math.ceil((Date.now() - t0) / got * (state.total - have) / 60000);
-        text += ` · còn khoảng ${min} phút`;
+        text += ` · còn khoảng ${fmtMinutes(min)}`;
       }
       setStatus('running', 'Đang tải…', text);
       setProgress(have, totalKnown ? state.total : 0);
+      // Chỉ bật một lần, lúc vừa biết tổng số (để con số không nhảy liên tục)
+      if (totalKnown && state.total > LARGE_SEARCH && $('largeBar').hidden) showLargeNotice(state.total, have);
       renderResults();
       if (first) {
         rememberCompanyName(meta.tab, state.allResults);
@@ -1519,8 +1535,10 @@ const COLUMNS = [
   { key: 'tdlap',    label: 'Ngày lập', get: r => r.tdlap ?? r.nky, fmt: fmtDate, sort: 'date' },
   { key: 'nbmst',    label: 'MST người bán', get: r => r.nbmst },
   { key: 'nbten',    label: 'Tên người bán', get: r => r.nbten, cls: 'wrap' },
+  { key: 'nbdchi',   label: 'Địa chỉ người bán', get: r => r.nbdchi, cls: 'wrap' },
   { key: 'nmmst',    label: 'MST người mua', get: r => r.nmmst },
   { key: 'nmten',    label: 'Tên người mua', get: r => r.nmten, cls: 'wrap' },
+  { key: 'nmcccd',   label: 'Căn cước công dân', get: r => r.nmcccd },
   { key: 'nmdchi',   label: 'Địa chỉ người mua', get: r => r.nmdchi, cls: 'wrap' },
   { key: 'tsuat',    label: 'Thuế suất', get: tsuatOf },
   { key: 'tgtcthue', label: 'Tiền chưa thuế', get: r => r.tgtcthue, num: true, sum: true },
@@ -1788,7 +1806,9 @@ async function confirmLarge(what, secsPerInvoice) {
   if (n <= CONFIRM_OVER) return true;
   const minutes = Math.ceil(n * secsPerInvoice / 60);
   return uiConfirm(`${what} cho ${n} hóa đơn?`,
-    `Mất khoảng ${minutes} phút, lâu hơn nếu GDT giới hạn tần suất. Có thể bấm Huỷ giữa chừng. Muốn ít hơn thì tích chọn từng hóa đơn hoặc thu hẹp khoảng ngày.`,
+    `Mất khoảng ${fmtMinutes(minutes)}, lâu hơn nếu GDT giới hạn tần suất. Có thể bấm Huỷ giữa chừng. Muốn ít hơn thì tích chọn từng hóa đơn hoặc thu hẹp khoảng ngày.`
+      + (minutes > 30 ? ' Để máy không ngủ và giữ tab này mở.' : '')
+      + (minutes > 30 && what.includes('Excel') ? ' Nếu không cần từng dòng hàng, dùng Excel bảng kê sẽ nhanh hơn nhiều.' : ''),
     'Xuất');
 }
 
@@ -1891,7 +1911,7 @@ $('resultBody').addEventListener('click', e => {
   });
 });
 
-const LIST_KEYS = ['khmshdon', 'khhdon', 'shdon', 'tdlap', 'nky', 'nbmst', 'nbten', 'nmmst', 'nmten',
+const LIST_KEYS = ['khmshdon', 'khhdon', 'shdon', 'tdlap', 'nky', 'nbmst', 'nbten', 'nbdchi', 'nmmst', 'nmten', 'nmcccd',
   'tgtcthue', 'tgtthue', 'ttcktmai', 'tgtphi', 'tgtttbso', 'dvtte', 'tgia', 'tthai', 'ttxly'];
 $('btnList').addEventListener('click', async () => {
   if ($('btnList').disabled || !await confirmPartial()) return;

@@ -90,6 +90,34 @@ def _row_border() -> Border:
     return Border(left=thin, right=thin, top=thin, bottom=thin)
 
 
+def _line_amount(inv: dict, item: dict) -> float:
+    """Thành tiền chưa thuế của một dòng; dòng chiết khấu (tchat=3) mang dấu âm."""
+    amount = _to_number_or_zero(item.get("thtien") if item else inv.get("tgtcthue", ""))
+    return -amount if str(item.get("tchat", "")) == TCHAT_CHIET_KHAU else amount
+
+
+def _discount_to_subtract(inv: dict, line_items: list) -> float:
+    """Chiết khấu cấp hóa đơn (ttcktmai) có phải trừ thêm vào tiền các dòng không.
+
+    Người bán ghi 2 kiểu, chỉ số của GDT phân biệt được:
+      - tổng các dòng = tiền chưa thuế           → dòng đã trừ sẵn, KHÔNG trừ
+      - tổng các dòng - chiết khấu = tiền chưa thuế → trừ TRƯỚC thuế
+    Không khớp kiểu nào → giữ số theo dòng, cột Chênh lệch sẽ tô màu.
+    """
+    discount = _to_number_or_zero(inv.get("ttcktmai"))
+    base = inv.get("tgtcthue")
+    if base in (None, ""):
+        # HĐ bán hàng không có thuế: tiền hàng = tổng thanh toán - phí
+        total = inv.get("tgtttbso")
+        if total in (None, "") or _to_number_or_zero(inv.get("tgtthue")):
+            return 0
+        base = _to_number_or_zero(total) - _to_number_or_zero(inv.get("tgtphi"))
+    lines = sum(_line_amount(inv, item) for item in line_items)
+    gap_after = abs(lines - discount - _to_number_or_zero(base))
+    gap_before = abs(lines - _to_number_or_zero(base))
+    return discount if gap_after <= DIFF_HIGHLIGHT_THRESHOLD and gap_after < gap_before else 0
+
+
 def _tsuat_is_numeric(tsuat) -> bool:
     """Thuế suất đôi khi là mã chữ (KCT, KKKNT, KHAC... — không chịu thuế/không
     kê khai) thay vì số (vd "8%", "10"). Công thức Thành tiền thuế = P*O sẽ ra
@@ -233,6 +261,8 @@ def generate_excel(
             f"=SUM(T{first_row}:T{last_row})-Y{first_row}" if gdt_total is not None else None
         )
 
+        tru_ck = 0 if no_value else _discount_to_subtract(inv, line_items)
+
         for line_no, item in enumerate(line_items):
             stt += 1
 
@@ -244,15 +274,16 @@ def generate_excel(
             row_idx = ws.max_row + 1
 
             tsuat_value = item.get("ltsuat") or inv_tsuat
+            # Chiết khấu và phí là số của cả hóa đơn → chỉ ghi ở dòng đầu
+            chiet_khau = _to_number_or_zero(inv.get("ttcktmai")) if line_no == 0 else 0
+            tru_dong_nay = bool(tru_ck) and line_no == 0
+            thue_tren = f"(P{row_idx}-R{row_idx})" if tru_dong_nay else f"P{row_idx}"
             thanhtien_thue = (
-                f"=P{row_idx}*O{row_idx}" if _tsuat_is_numeric(tsuat_value) else 0
+                f"={thue_tren}*O{row_idx}" if _tsuat_is_numeric(tsuat_value) else 0
             )
 
-            thanhtien = _to_number_or_zero(item.get("thtien") if item else inv.get("tgtcthue", ""))
-            if str(item.get("tchat", "")) == TCHAT_CHIET_KHAU:
-                thanhtien = -thanhtien   # Q = P*O âm theo, T tự trừ đúng
-            chiet_khau = _to_number_or_zero(inv.get("ttcktmai"))
-            phi        = _to_number_or_zero(inv.get("tgtphi"))
+            thanhtien = _line_amount(inv, item)   # dòng chiết khấu âm → Q, T tự trừ
+            phi        = _to_number_or_zero(inv.get("tgtphi")) if line_no == 0 else 0
             if no_value:                 # Q = P*O và T tự về 0 theo P
                 thanhtien = chiet_khau = phi = 0
 
@@ -276,13 +307,10 @@ def generate_excel(
                 tsuat_value,                                         # O Thuế suất
                 thanhtien,                                           # P Thành tiền chưa thuế
                 thanhtien_thue,                                      # Q Thành tiền thuế
-                # TODO (chưa sửa, user chốt 2026-09-29): R là chiết khấu CẤP
-                # HÓA ĐƠN nhưng bị trừ SAU thuế (T = P+Q-R) — GDT tính thuế trên
-                # P-R (vd 1 HĐ chuỗi cà phê: Excel 433.815, GDT 429.000).
-                # R/S cũng bị lặp ở mọi dòng nếu hóa đơn nhiều line item.
+                # R chỉ bị trừ khi _discount_to_subtract() thấy dòng chưa trừ
                 chiet_khau,                                         # R Chiết khấu
                 phi,                                                # S Phí
-                f"=P{row_idx}+Q{row_idx}-R{row_idx}+S{row_idx}",   # T Tổng thanh toán
+                f"=P{row_idx}+Q{row_idx}{f'-R{row_idx}' if tru_dong_nay else ''}+S{row_idx}",   # T Tổng thanh toán
                 dvtte,                                              # U Đơn vị tiền tệ
                 tgia,                                               # V Tỷ giá
                 inv_tthai,                                          # W Trạng thái hóa đơn
@@ -327,8 +355,8 @@ def generate_excel(
 LIST_COLUMNS = [
     ("STT", 6, False), ("Ký hiệu mẫu số", 9, False), ("Ký hiệu hóa đơn", 12, False),
     ("Số hóa đơn", 12, False), ("Ngày lập", 12, False),
-    ("MST người bán", 16, False), ("Tên người bán", 40, False),
-    ("MST người mua", 16, False), ("Tên người mua", 40, False),
+    ("MST người bán", 16, False), ("Tên người bán", 40, False), ("Địa chỉ người bán", 45, False),
+    ("MST người mua", 16, False), ("Tên người mua", 40, False), ("Căn cước công dân", 16, False),
     ("Tiền chưa thuế", 17, True), ("Tiền thuế", 15, True), ("Chiết khấu", 13, True),
     ("Tiền phí", 12, True), ("Tổng thanh toán", 17, True),
     ("Đơn vị tiền tệ", 9, False), ("Tỷ giá", 10, False),
@@ -340,7 +368,7 @@ _LIST_MONEY_KEYS = ("tgtcthue", "tgtthue", "ttcktmai", "tgtphi", "tgtttbso")
 def generate_list_excel(invoices: list[dict], tu_ngay: str, den_ngay: str,
                         tab: str = "mua_vao") -> bytes:
     """HĐ đã bị thay thế / hủy ghi 0 ở cột tiền (cùng quy tắc với Excel chi
-    tiết). Dòng tổng chỉ ghi khi mọi HĐ cùng đơn vị tiền tệ."""
+    tiết). Hóa đơn không có số tiền nào đó thì để trống như file web GDT. Dòng tổng chỉ ghi khi mọi HĐ cùng đơn vị tiền tệ."""
     wb = Workbook()
     ws = wb.active
     ws.title = "Bảng kê"
@@ -367,13 +395,15 @@ def generate_list_excel(invoices: list[dict], tu_ngay: str, den_ngay: str,
         dvtte, tgia = _currency_and_rate(inv)
         currencies.add(dvtte)
         tthai = str(inv.get("tthai", ""))
-        money = [0 if tthai in TTHAI_KHONG_CON_GIA_TRI else _to_number_or_zero(inv.get(k))
+        money = [None if inv.get(k) in (None, "")
+                 else 0 if tthai in TTHAI_KHONG_CON_GIA_TRI else _to_number_or_zero(inv.get(k))
                  for k in _LIST_MONEY_KEYS]
         values = [
             stt, str(inv.get("khmshdon") or ""), str(inv.get("khhdon") or ""),
             str(inv.get("shdon") or ""), _fmt_date(inv.get("tdlap") or inv.get("nky")),
             str(inv.get("nbmst") or ""), str(inv.get("nbten") or ""),
-            str(inv.get("nmmst") or ""), str(inv.get("nmten") or ""),
+            str(inv.get("nbdchi") or ""),
+            str(inv.get("nmmst") or ""), str(inv.get("nmten") or ""), str(inv.get("nmcccd") or ""),
             *money, dvtte, tgia,
             TTHAI_LABELS.get(tthai, tthai),
             ttxly_labels.get(str(inv.get("ttxly", "")), str(inv.get("ttxly") or "")),
@@ -384,7 +414,7 @@ def generate_list_excel(invoices: list[dict], tu_ngay: str, den_ngay: str,
                 cell.data_type = "s"   # tên bắt đầu bằng "=" không được thành công thức
             cell.border = border
             cell.alignment = Alignment(vertical="center", wrap_text=True)
-            if LIST_COLUMNS[col - 1][2]:
+            if LIST_COLUMNS[col - 1][2] and val is not None:
                 cell.number_format = "#,##0.##" if val != int(val) else "#,##0"
 
     end = 4 + len(invoices)

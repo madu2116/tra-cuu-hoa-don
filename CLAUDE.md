@@ -121,6 +121,29 @@ Origin: https://hoadondientu.gdt.gov.vn
 
 ## Changelog
 
+### 2026-12-24 (phát hành v2.8)
+- Gói portable v2.8: bảng kê và bảng kết quả thêm địa chỉ người bán, CCCD; sửa phí và chiết khấu trong Excel chi tiết; cảnh báo khi số lượng rất lớn.
+
+### 2026-12-24 (bảng kê khớp file web GDT)
+- So với Excel web GDT xuất (mua vào máy tính tiền): thêm cột **Địa chỉ người bán** (`nbdchi`) và **Căn cước công dân** (`nmcccd`).
+- Hóa đơn không có số tiền (vd tiền chưa thuế, thuế) thì để trống, không ghi 0. HĐ bị thay thế/hủy có số tiền vẫn ghi 0.
+- Bỏ dòng ghi chú cũ "GDT bắt nhập mã xác nhận mỗi trang" khi chọn máy tính tiền.
+- Web GDT đòi captcha khi **xuất Excel** (tìm kiếm thì không).
+
+### 2026-12-24 (Excel chi tiết: phí cộng lặp; bảng kê thiếu trường)
+- Phí (`tgtphi`) là số cấp hóa đơn nhưng ghi ở mọi dòng hàng → Tổng thanh toán cộng trùng. Nay chỉ ghi ở dòng đầu. Chiết khấu cấp hóa đơn (cột R) chưa đổi.
+- Bảng kê: giao diện quên gửi `nbdchi`, `nmcccd` (`LIST_KEYS`) nên hai cột mới bị trống. Đã thêm, có test giữ `LIST_KEYS` khớp `generate_list_excel`.
+
+### 2026-12-24 (Excel chi tiết: chiết khấu cấp hóa đơn)
+- Trước: `ttcktmai` ghi ở mọi dòng và luôn bị trừ sau thuế. Nay chỉ ghi ở dòng đầu; `_discount_to_subtract()` so tổng các dòng với `tgtcthue`: đã trừ sẵn thì không trừ, chưa trừ thì trừ trước thuế, không khớp thì giữ số theo dòng (cột Chênh lệch tô màu).
+- Hóa đơn nhiều thuế suất: chiết khấu trừ vào thuế của dòng đầu, lệch (nếu có) hiện ở cột Chênh lệch.
+
+### 2026-12-24 (cảnh báo khi số lượng rất lớn)
+- Tìm ra trên 2.000 hóa đơn: hiện dòng nhắc thời gian còn lại (không chặn). Hộp xác nhận xuất chi tiết/PDF/XML ghi theo giờ; trên 30 phút thì nhắc để máy không ngủ, Excel thì gợi ý bảng kê.
+
+### 2026-12-24 (bảng kết quả)
+- Thêm cột Địa chỉ người bán, Căn cước công dân cho khớp Excel bảng kê (tắt được ở "Cột hiển thị").
+
 ### 2026-12-24 (phát hành v2.7)
 - Gồm hai mục bên dưới: theo web GDT mới và tìm kiếm nhiều trang.
 - `windows-portable/build_portable.ps1`: tên zip v2.7.

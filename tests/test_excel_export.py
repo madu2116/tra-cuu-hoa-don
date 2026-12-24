@@ -491,11 +491,12 @@ def _rate(o) -> float:
 def _eval_total(ws, row: int) -> float:
     """Tính giá trị cột T như Excel sẽ tính (openpyxl không tự tính công thức)."""
     p = ws.cell(row=row, column=16).value or 0
-    q_cell = ws.cell(row=row, column=17).value
-    q = p * _rate(ws.cell(row=row, column=15).value) if isinstance(q_cell, str) else (q_cell or 0)
     r = ws.cell(row=row, column=18).value or 0
     s = ws.cell(row=row, column=19).value or 0
-    return p + q - r + s
+    q = ws.cell(row=row, column=17).value
+    if isinstance(q, str):
+        q = (p - r if "-R" in q else p) * _rate(ws.cell(row=row, column=15).value)
+    return p + (q or 0) - (r if "-R" in ws.cell(row=row, column=20).value else 0) + s
 
 
 def _load(invs):
@@ -663,25 +664,56 @@ class TestDiffColumn:
         assert abs(diff) <= 1
 
 
-class TestKnownIssueChietKhauCapHoaDon:
-    """Case chuỗi cà phê C26MCC/1003 — CHƯA SỬA (user chốt 2026-09-29 để note
-    lại). Test ghi nhận hành vi hiện tại: chiết khấu cấp hóa đơn (ttcktmai) bị
-    trừ SAU thuế → Excel 433.815 trong khi GDT 429.000 (thuế tính trên P-R).
-    Khi sửa, đổi test này thành assert khớp tgtttbso."""
+class TestChietKhauCapHoaDon:
+    """ttcktmai: người bán ghi dòng hàng trước hoặc sau chiết khấu."""
 
-    def test_current_behavior_differs_from_gdt(self):
+    def _totals(self, inv):
+        ws, n = _load([inv])
+        total = sum(_eval_total(ws, 7 + i) for i in range(n))
+        return ws, round(total - ws.cell(row=7, column=25).value)
+
+    def test_lines_before_discount_subtracted_before_tax(self):
+        """Case chuỗi cà phê C26MCC/1003: trước đây Excel 433.815, GDT 429.000."""
         inv = _make_inv(
             khhdon="C26MCC", shdon="1003", tgtcthue=397222,
             line_items=[{"ten": "Bánh mì", "sluong": 26, "dgia": 17593,
                          "thtien": 457407, "stckhau": 60185, "ltsuat": "8%", "tchat": 1}],
         ) | {"ttcktmai": 60185, "tgtttbso": 429000.0}
-        ws, _ = _load([inv])
-        assert round(_eval_total(ws, 7)) == 433815
-        assert ws.cell(row=7, column=25).value == 429000
+        ws, diff = self._totals(inv)
+        assert abs(diff) <= 1
+        assert ws["Q7"].value == "=(P7-R7)*O7"
+
+    def test_lines_already_discounted_not_subtracted_again(self):
+        lines = [{"ten": "A", "thtien": 300000, "ltsuat": "8%"},
+                 {"ten": "B", "thtien": 100000, "ltsuat": "8%"}]
+        inv = _make_inv(tgtcthue=400000, line_items=lines) | {"ttcktmai": 30000, "tgtttbso": 432000}
+        ws, diff = self._totals(inv)
+        assert diff == 0
+        assert [ws["R7"].value, ws["R8"].value] == [30000, 0]   # chỉ ghi để xem, 1 lần
+        assert "R" not in ws["T7"].value and "R" not in ws["T8"].value
+
+    def test_multi_line_discount_subtracted_once(self):
+        lines = [{"ten": "A", "thtien": 300000, "ltsuat": "8%"},
+                 {"ten": "B", "thtien": 100000, "ltsuat": "8%"}]
+        inv = _make_inv(tgtcthue=370000, line_items=lines) | {"ttcktmai": 30000, "tgtttbso": 399600}
+        ws, diff = self._totals(inv)
+        assert diff == 0
+        assert [ws["R7"].value, ws["R8"].value] == [30000, 0]
+
+    def test_sale_invoice_without_tax(self):
+        lines = [{"ten": "A", "thtien": 200000}]
+        inv = _make_inv(tsuat="", line_items=lines) | {"ttcktmai": 20000, "tgtttbso": 180000}
+        del inv["tgtcthue"]
+        assert self._totals(inv)[1] == 0
+
+    def test_matches_neither_keeps_lines_and_shows_difference(self):
+        lines = [{"ten": "A", "thtien": 200000, "ltsuat": "8%"}]
+        inv = _make_inv(tgtcthue=150000, line_items=lines) | {"ttcktmai": 10000, "tgtttbso": 162000}
+        ws, diff = self._totals(inv)
+        assert diff == 54000
+        assert "R" not in ws["T7"].value
 
 
-# ===========================================================================
-# Đơn vị tiền tệ / tỷ giá (cột U, V) — mặc định VND / 1 khi GDT bỏ trống
 # ===========================================================================
 
 class TestCurrencyAndRate:
