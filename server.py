@@ -32,6 +32,7 @@ IS_PORTABLE = os.getenv("PORTABLE_MODE", "").lower() == "true"
 # CHÍNH app này (app khác cùng dải cổng cũng có /api/app-info, vd udemy-transcript).
 APP_ID = "tra-cuu-hoa-don"
 
+from config import OUTPUT_DIR
 from api_search import PROGRESS_PREFIX, CaptchaCancelled, _decode_jwt_mst, fetch_all_invoice_details
 from excel_export import generate_excel, generate_list_excel
 from pdf_export import generate_and_merge_pdfs, generate_xml_zip, invoice_file_stem
@@ -255,6 +256,33 @@ async def _send_cancelled(ws: WebSocket):
 # không bị chặn. _PENDING_CAPTURE là "hộp thư tạm" 1 slot — bookmarklet POST
 # vào, tab app đang mở poll để lấy ra rồi tự lưu theo MST (hỗ trợ multi-account
 # phía client, xem templates/index.html).
+# Tăng số này khi đổi code bookmarklet (templates/index.html) → app nhắc kéo lại
+BOOKMARK_VERSION = 2
+# Cổng của lần nhận phiên gần nhất: bookmark ghi cứng cổng, nên app mở ở cổng
+# khác thì bookmark đó không còn tới được app (yêu cầu không đến, chỉ biết nhờ file này)
+_BOOKMARK_STATE = Path(__file__).parent / OUTPUT_DIR / "bookmark.json"
+
+
+def _save_bookmark_port(port: int | None) -> None:
+    try:
+        _BOOKMARK_STATE.parent.mkdir(parents=True, exist_ok=True)
+        _BOOKMARK_STATE.write_text(json.dumps({"port": port}), encoding="utf-8")
+    except OSError as e:
+        print(f"[Bookmark] Không ghi được {_BOOKMARK_STATE.name}: {e}")
+
+
+@app.get("/api/bookmark-info")
+async def bookmark_info():
+    """Cổng mà bookmark đang dùng được (chỉ bản portable; Docker đứng sau cổng ánh xạ)."""
+    port = None
+    if IS_PORTABLE:
+        try:
+            port = json.loads(_BOOKMARK_STATE.read_text(encoding="utf-8")).get("port")
+        except (OSError, ValueError, AttributeError):
+            pass
+    return {"port": port}
+
+
 _PENDING_CAPTURE: dict | None = None
 _CAPTURE_TTL = 60  # giây — quá hạn thì bỏ, tránh tab app cũ lấy nhầm phiên nguội
 
@@ -280,7 +308,9 @@ async def capture_session(request: Request):
         )
 
     mst = _decode_jwt_mst(token) or "?"
-    _PENDING_CAPTURE = {"token": token, "cookies": cookies, "mst": mst, "ts": time.time()}
+    _PENDING_CAPTURE = {"token": token, "cookies": cookies, "mst": mst, "ts": time.time(),
+                        "outdated": body.get("v") != BOOKMARK_VERSION}
+    _save_bookmark_port(request.url.port)
     return {"ok": True, "mst": mst}
 
 
@@ -290,7 +320,8 @@ async def poll_capture_session():
     if _PENDING_CAPTURE and (time.time() - _PENDING_CAPTURE["ts"]) < _CAPTURE_TTL:
         data = _PENDING_CAPTURE
         _PENDING_CAPTURE = None
-        return {"token": data["token"], "cookies": data["cookies"], "mst": data["mst"]}
+        return {"token": data["token"], "cookies": data["cookies"], "mst": data["mst"],
+                "outdated_bookmark": data["outdated"]}
     return {"token": None}
 
 

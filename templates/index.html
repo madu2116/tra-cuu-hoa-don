@@ -423,6 +423,9 @@ tfoot td.sticky { z-index: 2; }
         </div>
       </details>
 
+      <!-- Đặt SAU phần hướng dẫn để không bị tưởng là một bước phải làm -->
+      <div class="banner warn" id="bmStale" role="alert" style="margin-top:10px" hidden></div>
+
       <!-- Tạm ẩn: đăng nhập tự động tài khoản/mật khẩu (Playwright) — chỉ dùng
            Bookmarklet cho tới khi cần bật lại. Bỏ "hidden" để hiện lại. -->
       <details hidden>
@@ -937,16 +940,29 @@ setInterval(renderSession, 30000); // cập nhật trạng thái hết hạn
   const origin = location.origin;
   const asciiJs = s => JSON.stringify(s).replace(/[\u007f-￿]/g, c => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
   const msgOk   = asciiJs('Đã gửi phiên đăng nhập (MST: ');
-  const msgBack = asciiJs('). Quay lại tab ứng dụng Tra cứu Hóa đơn.');
+  const msgBack = asciiJs(') tới ' + origin + '. Quay lại tab ứng dụng ở đúng địa chỉ này; nếu địa chỉ khác thì xoá bookmark và kéo lại.');
   const msgErr  = asciiJs('Lỗi: ');
   const msgUnk  = asciiJs('không rõ');
   const msgConn = asciiJs('Không kết nối được tới ứng dụng (' + origin + '). Hãy kiểm tra ứng dụng đang chạy. Chi tiết: ');
-  const code = "(function(){fetch('" + origin + "/api/capture-session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cookies:document.cookie})})"
+  const msgStale = asciiJs('\n\nNếu địa chỉ trên khác với địa chỉ tab ứng dụng đang mở thì bookmark này đã cũ: xoá nó và kéo lại nút trong ứng dụng.');
+  const code = "(function(){fetch('" + origin + "/api/capture-session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({v:2,cookies:document.cookie})})"
     + ".then(function(r){return r.json()})"
     + ".then(function(d){alert(d.ok?(" + msgOk + "+d.mst+" + msgBack + "):(" + msgErr + "+(d.error||" + msgUnk + ")))})"
-    + ".catch(function(e){alert(" + msgConn + "+e)})})();";
+    + ".catch(function(e){alert(" + msgConn + "+e+" + msgStale + ")})})();";
   $('bookmarkletLink').href = 'javascript:' + code;
 })();
+
+// Bookmark ghi cứng địa chỉ + nội dung lúc kéo → cũ thì phải kéo lại
+function showStaleBookmark(text) {
+  $('bmStale').textContent = text + ' Xoá bookmark cũ rồi kéo lại nút “Gửi phiên đăng nhập GDT” bên trên.';
+  $('bmStale').hidden = false;
+  $('bmHelp').open = true;
+}
+fetch('/api/bookmark-info').then(r => r.json()).then(({ port }) => {
+  if (port && String(port) !== location.port) {
+    showStaleBookmark(`Ứng dụng đang chạy ở cổng ${location.port}, còn bookmark của bạn gửi tới cổng ${port}.`);
+  }
+}).catch(() => {});
 
 // Poll ngầm /api/capture-session/poll — bookmarklet gửi phiên lên thì tab app tự nhận
 setInterval(async () => {
@@ -962,6 +978,8 @@ setInterval(async () => {
       $('captureStatus').textContent = `✓ Đã kết nối MST ${data.mst} lúc ${fmtHM(new Date())}`;
       $('captureStatus').className = 'hint';
       $('bmHelp').open = false;
+      $('bmStale').hidden = true;
+      if (data.outdated_bookmark) showStaleBookmark('Đã kết nối được, nhưng bookmark bạn vừa bấm là bản cũ.');
       toast(`Đã kết nối MST ${data.mst}.`, 'ok');
     }
   } catch (e) { /* app chạy local, lỗi thoáng qua thì bỏ qua */ }

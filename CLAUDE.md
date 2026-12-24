@@ -121,6 +121,10 @@ Origin: https://hoadondientu.gdt.gov.vn
 
 ## Changelog
 
+### 2026-12-24 (nhận ra bookmark cũ)
+- Bookmark mới gửi `v:2` (`BOOKMARK_VERSION` trong server.py, phải khớp templates/index.html; tăng khi đổi code bookmarklet). Thiếu/khác → vẫn kết nối, nhắc kéo lại.
+- Cổng của lần kết nối gần nhất lưu ở `output/bookmark.json`; app portable mở ở cổng khác thì nhắc ngay (`/api/bookmark-info`). Không thêm key vào `/api/app-info` vì launcher cũ so khớp đúng 2 key.
+
 ### 2026-12-24 (phát hành v2.9)
 - `build_zip_linux.sh` và `build_portable.ps1` đóng gói qua `make_zip.py`: gói còn khoảng 168 MB (v2.8: 230 MB). Tính năng không đổi.
 
