@@ -18,6 +18,8 @@ Công cụ tra cứu, xuất Excel và in PDF hóa đơn điện tử từ cổn
 - Lọc theo ngày, trạng thái, ký hiệu, số hóa đơn, MST…
 - **Xuất Excel** theo template (1 dòng/hàng hóa), có cột đối chiếu tổng với GDT
 - **In PDF** hàng loạt
+- **Excel bảng kê** (1 dòng/hóa đơn, xuất ngay từ kết quả tìm) và **tải XML** hàng loạt (ZIP)
+- **Xem / tải từng hóa đơn** (PDF, XML) ngay trên dòng
 - Dữ liệu chỉ nằm trên máy bạn, không gửi đi đâu ngoài cổng GDT
 
 ---
@@ -41,7 +43,7 @@ Mỗi lần mở, ứng dụng tự kiểm tra bản mới trên GitHub và **h�
 
 1. **Đăng nhập** — làm theo hướng dẫn ở bước ① trên trang (đăng nhập cổng GDT trên trình duyệt rồi bấm bookmarklet).
 2. **Tìm kiếm** — chọn loại hóa đơn, tab Mua vào / Bán ra, điền điều kiện, bấm Tìm kiếm.
-3. **Xuất Excel / In PDF** — từ bảng kết quả.
+3. **Xuất file** (Excel bảng kê, Excel chi tiết, PDF, XML) — từ bảng kết quả.
 
 ---
 

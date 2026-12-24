@@ -34,6 +34,7 @@ from pypdf import PdfReader, PdfWriter
 
 from api_search import _is_transient_500, _make_headers, fetch_invoice_detail, report_progress
 from config import BROWSER_CHANNEL
+from excel_export import _fmt_date
 
 # ---------------------------------------------------------------------------
 # Cấu hình
@@ -224,7 +225,7 @@ def _export_action(tab: str, invoice_type: str) -> str:
 
 async def _fetch_zip(
     client: httpx.AsyncClient, token: str, inv: dict,
-    tab: str = "mua_vao", invoice_type: str = "hddt",
+    tab: str = "mua_vao", invoice_type: str = "hddt", log_tag: str = "PDF",
 ) -> tuple[Optional[bytes], Optional[str]]:
     """Gọi API export-xml để lấy file ZIP của hóa đơn. Trả về (zip_bytes, error_reason).
 
@@ -257,25 +258,25 @@ async def _fetch_zip(
             if resp.status_code == 429 or _is_transient_500(resp):
                 if attempt == 3:
                     reason = f"HTTP {resp.status_code} (đã thử 3 lần): {resp.text[:120]}"
-                    print(f"[PDF] ✗ {label} — {reason}")
+                    print(f"[{log_tag}] ✗ {label} — {reason}")
                     return None, reason
                 wait_s = 5 * attempt
-                print(f"[PDF] HTTP {resp.status_code} {label} — đợi {wait_s}s rồi thử lại lần {attempt + 1}/3...")
+                print(f"[{log_tag}] HTTP {resp.status_code} {label} — đợi {wait_s}s rồi thử lại lần {attempt + 1}/3...")
                 await asyncio.sleep(wait_s)
                 continue
             if resp.status_code == 200:
                 data = resp.content
-                print(f"[PDF] ✓ ZIP {label} ({len(data) // 1024}KB)")
+                print(f"[{log_tag}] ✓ ZIP {label} ({len(data) // 1024}KB)")
                 return data, None
             reason = f"HTTP {resp.status_code}: {resp.text[:200]}"
-            print(f"[PDF] ✗ {label} — {reason}")
+            print(f"[{log_tag}] ✗ {label} — {reason}")
             return None, reason
         except Exception as e:
             if attempt == 3:
                 reason = f"Lỗi mạng (đã thử {attempt} lần): {e}"
-                print(f"[PDF] ✗ {label} — {reason}")
+                print(f"[{log_tag}] ✗ {label} — {reason}")
                 return None, reason
-            print(f"[PDF] Lỗi mạng {label} ({e}) — thử lại lần {attempt + 1}/3...")
+            print(f"[{log_tag}] Lỗi mạng {label} ({e}) — thử lại lần {attempt + 1}/3...")
             await asyncio.sleep(2)
 
 
@@ -602,3 +603,80 @@ async def generate_and_merge_pdfs(
 
     print(f"[PDF] Hoàn tất: {len(merged)} file PDF merged.")
     return merged
+
+
+# ---------------------------------------------------------------------------
+# Tải XML hàng loạt
+# ---------------------------------------------------------------------------
+# Nằm trong module này (không tách file mới) vì updater.py của bản portable đã
+# cài chỉ đồng bộ đúng danh sách file cố định.
+
+_UNSAFE_NAME_CHARS = re.compile(r'[\\/:*?"<>|\x00-\x1f]+')
+
+
+def invoice_file_stem(inv: dict) -> str:
+    """"2026-12-03_0100000000_1C26TAA_15.xml" — ngày lập (giờ VN), MST người bán,
+    mẫu số + ký hiệu, số hóa đơn. Sắp theo tên là theo ngày."""
+    day = _fmt_date(inv.get("tdlap"))                       # dd/MM/yyyy
+    parts = day.split("/")
+    day = "-".join(reversed(parts)) if len(parts) == 3 else ""
+    series = f"{inv.get('khmshdon') or ''}{inv.get('khhdon') or ''}"
+    name = "_".join(str(p) for p in (day, inv.get("nbmst"), series, inv.get("shdon")) if p)
+    return _UNSAFE_NAME_CHARS.sub("-", name)
+
+
+def _xml_from_zip(zip_bytes: bytes) -> Optional[bytes]:
+    try:
+        with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
+            return zf.read("invoice.xml")
+    except (zipfile.BadZipFile, KeyError):
+        return None
+
+
+async def generate_xml_zip(
+    token: str,
+    cookies: dict,
+    invoices: list[dict],
+    tab: str = "mua_vao",
+    invoice_type: str = "hddt",
+) -> tuple[Optional[bytes], int, list[str]]:
+    """Gọi export-xml TUẦN TỰ từng hóa đơn, gom invoice.xml (giữ nguyên byte, để
+    không làm hỏng chữ ký số) vào 1 ZIP.
+
+    Returns:
+        (zip_bytes | None nếu không lấy được cái nào, số file XML, danh sách
+        "ký hiệu/số" bị thiếu — cũng được ghi vào _hoa_don_thieu.txt trong ZIP).
+    """
+    buf = io.BytesIO()
+    failed: list[str] = []
+    used: set[str] = set()
+    total = len(invoices)
+
+    async with httpx.AsyncClient(timeout=30, cookies=cookies) as client:
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as out:
+            for i, inv in enumerate(invoices, 1):
+                label = f"{inv.get('khhdon', '?')}/{inv.get('shdon', '?')}"
+                zip_bytes, error = await _fetch_zip(client, token, inv, tab, invoice_type, log_tag="XML")
+                if error and error.startswith("HTTP 401"):
+                    raise RuntimeError("Token hết hạn hoặc không hợp lệ (401 Unauthorized)")
+                xml = _xml_from_zip(zip_bytes) if zip_bytes else None
+                if xml is None:
+                    failed.append(label)
+                    print(f"[XML] ({i}/{total}) ✗ {label} — không lấy được XML")
+                else:
+                    stem, n = invoice_file_stem(inv), 2
+                    name = f"{stem}.xml"
+                    while name in used:
+                        name, n = f"{stem}_{n}.xml", n + 1
+                    used.add(name)
+                    out.writestr(name, xml)
+                    print(f"[XML] ({i}/{total}) ✓ {label}")
+                report_progress(i, total)
+                if i < total:
+                    await asyncio.sleep(0.3)
+            if failed and used:
+                out.writestr("_hoa_don_thieu.txt",
+                             "Các hóa đơn KHÔNG tải được XML (ký hiệu/số):\r\n" + "\r\n".join(failed) + "\r\n")
+
+    print(f"[XML] Hoàn tất: {len(used)}/{total} file XML.")
+    return (buf.getvalue() if used else None), len(used), failed

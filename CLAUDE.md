@@ -121,6 +121,22 @@ Origin: https://hoadondientu.gdt.gov.vn
 
 ## Changelog
 
+### 2026-12-24 (xem / tải từng hóa đơn)
+
+- Cột "Thao tác" trên bảng: Xem (PDF mở tab mới, `?inline=1`), PDF, XML — dùng
+  lại `/ws/print-pdf`, `/ws/download-xml` với 1 hóa đơn; file đặt tên theo
+  `pdf_export.invoice_file_stem`, XML trả thẳng (không nén).
+
+### 2026-12-24 (tải XML, bảng kê, huỷ tìm kiếm)
+
+- `pdf_export.generate_xml_zip` + `/ws/download-xml`: gọi export-xml tuần tự,
+  gom `invoice.xml` (giữ nguyên byte) vào ZIP, tên `ngày_MST bán_mẫu+ký hiệu_số`.
+- `excel_export.generate_list_excel` + `POST /api/export-list`: bảng kê 1
+  dòng/hóa đơn từ kết quả đang có, không gọi GDT; HĐ bị thay thế/hủy ghi 0.
+- `/ws/search` huỷ được (`_run_cancellable` nhận thêm `inbox` cho captcha).
+- Cả 2 tính năng xuất nằm trong module cũ vì `updater.py` bản đã cài chỉ đồng
+  bộ danh sách file cố định — thêm file `.py` mới sẽ làm hỏng bản cũ khi tự cập nhật.
+
 ### 2026-12-24 (phát hành v2.4)
 
 - `windows-portable/build_portable.ps1`: tên zip v2.4.

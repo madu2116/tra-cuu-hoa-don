@@ -8,7 +8,7 @@ from copy import copy
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from openpyxl import load_workbook
+from openpyxl import Workbook, load_workbook
 from openpyxl.formatting.rule import FormulaRule
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
@@ -317,3 +317,91 @@ def generate_excel(
     wb.save(buf)
     buf.seek(0)
     return buf.read(), stt
+
+
+# ---------------------------------------------------------------------------
+# Bảng kê: mỗi hóa đơn 1 dòng, lấy từ kết quả tìm kiếm (không gọi GDT)
+# ---------------------------------------------------------------------------
+
+# (tiêu đề, độ rộng cột, là cột tiền)
+LIST_COLUMNS = [
+    ("STT", 6, False), ("Ký hiệu mẫu số", 9, False), ("Ký hiệu hóa đơn", 12, False),
+    ("Số hóa đơn", 12, False), ("Ngày lập", 12, False),
+    ("MST người bán", 16, False), ("Tên người bán", 40, False),
+    ("MST người mua", 16, False), ("Tên người mua", 40, False),
+    ("Tiền chưa thuế", 17, True), ("Tiền thuế", 15, True), ("Chiết khấu", 13, True),
+    ("Tiền phí", 12, True), ("Tổng thanh toán", 17, True),
+    ("Đơn vị tiền tệ", 9, False), ("Tỷ giá", 10, False),
+    ("Trạng thái hóa đơn", 22, False), ("Kết quả kiểm tra", 34, False),
+]
+_LIST_MONEY_KEYS = ("tgtcthue", "tgtthue", "ttcktmai", "tgtphi", "tgtttbso")
+
+
+def generate_list_excel(invoices: list[dict], tu_ngay: str, den_ngay: str,
+                        tab: str = "mua_vao") -> bytes:
+    """HĐ đã bị thay thế / hủy ghi 0 ở cột tiền (cùng quy tắc với Excel chi
+    tiết). Dòng tổng chỉ ghi khi mọi HĐ cùng đơn vị tiền tệ."""
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Bảng kê"
+    last = get_column_letter(len(LIST_COLUMNS))
+    title = "BẢNG KÊ HÓA ĐƠN " + ("BÁN RA" if tab == "ban_ra" else "MUA VÀO")
+    for row, text, font in ((1, title, Font(bold=True, size=14)),
+                            (2, f"Từ ngày {tu_ngay} đến ngày {den_ngay}", Font(italic=True))):
+        ws.cell(row=row, column=1, value=text).font = font
+        ws.cell(row=row, column=1).alignment = Alignment(horizontal="center")
+        ws.merge_cells(f"A{row}:{last}{row}")
+
+    border = _row_border()
+    for col, (header, width, _) in enumerate(LIST_COLUMNS, 1):
+        cell = ws.cell(row=4, column=col, value=header)
+        cell.font = Font(bold=True)
+        cell.fill = PatternFill(start_color="DDEBF7", end_color="DDEBF7", fill_type="solid")
+        cell.border = border
+        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        ws.column_dimensions[get_column_letter(col)].width = width
+
+    ttxly_labels = TTXLY_LABELS_BAN_RA if tab == "ban_ra" else TTXLY_LABELS_MUA_VAO
+    currencies: set[str] = set()
+    for stt, inv in enumerate(invoices, 1):
+        dvtte, tgia = _currency_and_rate(inv)
+        currencies.add(dvtte)
+        tthai = str(inv.get("tthai", ""))
+        money = [0 if tthai in TTHAI_KHONG_CON_GIA_TRI else _to_number_or_zero(inv.get(k))
+                 for k in _LIST_MONEY_KEYS]
+        values = [
+            stt, str(inv.get("khmshdon") or ""), str(inv.get("khhdon") or ""),
+            str(inv.get("shdon") or ""), _fmt_date(inv.get("tdlap") or inv.get("nky")),
+            str(inv.get("nbmst") or ""), str(inv.get("nbten") or ""),
+            str(inv.get("nmmst") or ""), str(inv.get("nmten") or ""),
+            *money, dvtte, tgia,
+            TTHAI_LABELS.get(tthai, tthai),
+            ttxly_labels.get(str(inv.get("ttxly", "")), str(inv.get("ttxly") or "")),
+        ]
+        for col, val in enumerate(values, 1):
+            cell = ws.cell(row=4 + stt, column=col, value=val)
+            if isinstance(val, str):
+                cell.data_type = "s"   # tên bắt đầu bằng "=" không được thành công thức
+            cell.border = border
+            cell.alignment = Alignment(vertical="center", wrap_text=True)
+            if LIST_COLUMNS[col - 1][2]:
+                cell.number_format = "#,##0.##" if val != int(val) else "#,##0"
+
+    end = 4 + len(invoices)
+    if invoices and len(currencies) == 1:
+        ws.cell(row=end + 1, column=1, value="Tổng").font = Font(bold=True)
+        for col, (_, _, is_money) in enumerate(LIST_COLUMNS, 1):
+            cell = ws.cell(row=end + 1, column=col)
+            cell.border = border
+            if is_money:
+                letter = get_column_letter(col)
+                cell.value = f"=SUM({letter}5:{letter}{end})"
+                cell.number_format = "#,##0"
+                cell.font = Font(bold=True)
+
+    ws.freeze_panes = "E5"
+    ws.auto_filter.ref = f"A4:{last}{end}"
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()

@@ -132,7 +132,9 @@ class SvgCaptchaReader:
         return result
 
     async def close(self):
-        if self._browser is not None:
-            await self._browser.close()
-            await self._pw.stop()
-            self._browser = self._pw = self._page = None
+        browser, pw = self._browser, self._pw
+        self._browser = self._pw = self._page = None
+        if browser is not None:
+            await browser.close()
+        if pw is not None:
+            await pw.stop()

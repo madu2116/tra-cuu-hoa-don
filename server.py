@@ -17,6 +17,7 @@ import time
 import uuid
 import zipfile
 from pathlib import Path
+from urllib.parse import quote
 
 import httpx
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
@@ -32,8 +33,8 @@ IS_PORTABLE = os.getenv("PORTABLE_MODE", "").lower() == "true"
 APP_ID = "tra-cuu-hoa-don"
 
 from api_search import PROGRESS_PREFIX, CaptchaCancelled, _decode_jwt_mst, fetch_all_invoice_details
-from excel_export import generate_excel
-from pdf_export import generate_and_merge_pdfs
+from excel_export import generate_excel, generate_list_excel
+from pdf_export import generate_and_merge_pdfs, generate_xml_zip, invoice_file_stem
 from runner import run_login, run_search
 
 app = FastAPI()
@@ -59,7 +60,22 @@ _log_queue: contextvars.ContextVar[asyncio.Queue | None] = \
 # {download_id: (created_at, payload)}
 _PDF_DOWNLOAD_CACHE: dict[str, tuple[float, list[bytes]]] = {}
 _EXCEL_DOWNLOAD_CACHE: dict[str, tuple[float, bytes]] = {}
+_XML_DOWNLOAD_CACHE: dict[str, tuple[float, bytes]] = {}
 _DOWNLOAD_CACHE_TTL = 300  # giây — dọn file chưa download sau 5 phút
+# Tên file cho lần xuất đúng 1 hóa đơn (nút Xem/PDF/XML trên từng dòng)
+# {download_id: (created_at, tên không đuôi)}
+_SINGLE_NAMES: dict[str, tuple[float, str]] = {}
+
+
+def _remember_single_name(download_id: str, invoices: list[dict]):
+    _cleanup_cache(_SINGLE_NAMES)
+    if len(invoices) == 1:
+        _SINGLE_NAMES[download_id] = (time.time(), invoice_file_stem(invoices[0]))
+
+
+def _disposition(filename: str, inline: bool = False) -> dict:
+    kind = "inline" if inline else "attachment"
+    return {"Content-Disposition": f"{kind}; filename*=UTF-8''{quote(filename)}"}
 
 
 def _cleanup_cache(cache: dict):
@@ -177,14 +193,17 @@ async def _run_with_log_stream(ws: WebSocket, coro):
 
 
 class OperationCancelled(Exception):
-    """Người dùng bấm Hủy (hoặc đóng tab) khi đang Xuất Excel / In PDF."""
+    """Người dùng bấm Hủy (hoặc đóng tab) khi đang Tìm kiếm / Xuất file."""
 
 
-async def _run_cancellable(ws: WebSocket, coro):
+async def _run_cancellable(ws: WebSocket, coro, inbox: asyncio.Queue | None = None):
     """Chạy coro (kèm stream log) và đồng thời nghe ws: client gửi
     {"type":"cancel"} hoặc ngắt kết nối → hủy coro ngay (không gọi GDT tiếp),
-    raise OperationCancelled. Chỉ dùng cho endpoint không đọc ws giữa chừng
-    (/ws/search đọc ws để hỏi captcha nên không dùng được)."""
+    raise OperationCancelled.
+
+    Trong lúc chạy chỉ hàm này đọc ws. coro cần tin nhắn từ client (/ws/search
+    hỏi captcha) thì truyền inbox: mọi tin khác "cancel" được đẩy vào đó, mất
+    kết nối đẩy None."""
     work = asyncio.ensure_future(_run_with_log_stream(ws, coro))
 
     async def _watch():
@@ -192,11 +211,15 @@ async def _run_cancellable(ws: WebSocket, coro):
             try:
                 msg = json.loads(await ws.receive_text())
             except (WebSocketDisconnect, RuntimeError):
+                if inbox is not None:
+                    inbox.put_nowait(None)
                 return
             except ValueError:
                 continue
             if msg.get("type") == "cancel":
                 return
+            if inbox is not None:
+                inbox.put_nowait(msg)
 
     watcher = asyncio.ensure_future(_watch())
     try:
@@ -377,6 +400,7 @@ async def ws_print_pdf(ws: WebSocket):
         _cleanup_cache(_PDF_DOWNLOAD_CACHE)
         download_id = uuid.uuid4().hex
         _PDF_DOWNLOAD_CACHE[download_id] = (time.time(), merged_pdfs)
+        _remember_single_name(download_id, invoices)
         await ws.send_json({
             "type":        "done",
             "download_id": download_id,
@@ -396,7 +420,7 @@ async def ws_print_pdf(ws: WebSocket):
 
 # ── /api/print-pdf/download/{id} ──────────────────────────────────────────
 @app.get("/api/print-pdf/download/{download_id}")
-async def api_print_pdf_download(download_id: str):
+async def api_print_pdf_download(download_id: str, inline: bool = False):
     entry = _PDF_DOWNLOAD_CACHE.pop(download_id, None)
     if not entry:
         from fastapi.responses import JSONResponse
@@ -404,12 +428,11 @@ async def api_print_pdf_download(download_id: str):
 
     _, merged_pdfs = entry
 
+    single = _SINGLE_NAMES.pop(download_id, None)
     if len(merged_pdfs) == 1:
-        return StreamingResponse(
-            io.BytesIO(merged_pdfs[0]),
-            media_type="application/pdf",
-            headers={"Content-Disposition": 'attachment; filename="hoa_don.pdf"'},
-        )
+        headers = (_disposition(f"{single[1]}.pdf", inline) if single
+                   else {"Content-Disposition": 'attachment; filename="hoa_don.pdf"'})
+        return StreamingResponse(io.BytesIO(merged_pdfs[0]), media_type="application/pdf", headers=headers)
 
     # Nhiều batch → trả ZIP chứa các PDF
     zip_buf = io.BytesIO()
@@ -424,6 +447,72 @@ async def api_print_pdf_download(download_id: str):
     )
 
 
+# ── Bảng kê (không gọi GDT — dùng kết quả đang có trên trang) ──────────────
+_XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+@app.post("/api/export-list")
+async def api_export_list(request: Request):
+    body = await request.json()
+    invoices = body.get("invoices") or []
+    if not invoices:
+        return JSONResponse(status_code=400, content={"error": "Chưa có hóa đơn để xuất."})
+    data = generate_list_excel(invoices, body.get("tu_ngay", ""), body.get("den_ngay", ""),
+                               body.get("tab", "mua_vao"))
+    return StreamingResponse(
+        io.BytesIO(data), media_type=_XLSX_TYPE,
+        headers={"Content-Disposition": 'attachment; filename="bang_ke_hoa_don.xlsx"'},
+    )
+
+
+# ── /ws/download-xml ───────────────────────────────────────────────────────
+@app.websocket("/ws/download-xml")
+async def ws_download_xml(ws: WebSocket):
+    await ws.accept()
+    try:
+        body = json.loads(await ws.receive_text())
+        invoices = body.get("invoices", [])
+        data, count, failed = await _run_cancellable(ws, generate_xml_zip(
+            body.get("token", ""), body.get("cookies", {}), invoices,
+            body.get("tab", "mua_vao"), body.get("invoice_type", "hddt"),
+        ))
+        if not data:
+            await ws.send_json({"type": "error", "text": "Không tải được XML nào — xem nhật ký."})
+            return
+        _cleanup_cache(_XML_DOWNLOAD_CACHE)
+        download_id = uuid.uuid4().hex
+        _XML_DOWNLOAD_CACHE[download_id] = (time.time(), data)
+        _remember_single_name(download_id, invoices)
+        await ws.send_json({"type": "done", "download_id": download_id, "count": count, "failed": failed})
+
+    except OperationCancelled:
+        await _send_cancelled(ws)
+    except WebSocketDisconnect:
+        pass
+    except Exception as e:
+        try:
+            await ws.send_json({"type": "error", "text": _friendly_error(e)})
+        except Exception:
+            pass
+
+
+@app.get("/api/download-xml/download/{download_id}")
+async def api_download_xml(download_id: str):
+    entry = _XML_DOWNLOAD_CACHE.pop(download_id, None)
+    if not entry:
+        return JSONResponse(status_code=404, content={"error": "File không tồn tại hoặc đã hết hạn."})
+    single = _SINGLE_NAMES.pop(download_id, None)
+    if single:   # 1 hóa đơn → trả thẳng file .xml, không bắt người dùng giải nén
+        with zipfile.ZipFile(io.BytesIO(entry[1])) as zf:
+            xml = zf.read(zf.namelist()[0])
+        return StreamingResponse(io.BytesIO(xml), media_type="application/xml",
+                                 headers=_disposition(f"{single[1]}.xml"))
+    return StreamingResponse(
+        io.BytesIO(entry[1]), media_type="application/zip",
+        headers={"Content-Disposition": 'attachment; filename="hoa_don_xml.zip"'},
+    )
+
+
 # ── /ws/search ─────────────────────────────────────────────────────────────
 @app.websocket("/ws/search")
 async def ws_search(ws: WebSocket):
@@ -432,19 +521,25 @@ async def ws_search(ws: WebSocket):
         params = json.loads(await ws.receive_text())
 
         # HĐ máy tính tiền: OCR không giải được captcha → hỏi người dùng qua chính
-        # websocket này (chỉ coroutine này đọc ws sau message đầu, không tranh chấp).
+        # websocket này (tin trả lời do _run_cancellable đọc rồi đẩy vào inbox).
+        inbox: asyncio.Queue = asyncio.Queue()
+
         async def ask_captcha(svg: str, message: str) -> str | None:
             await ws.send_json({"type": "captcha", "svg": svg, "message": message})
-            reply = json.loads(await ws.receive_text())
+            reply = await inbox.get()
+            if reply is None:
+                raise WebSocketDisconnect()
             if reply.get("type") == "captcha_cancel":
                 raise CaptchaCancelled("Đã huỷ tìm kiếm (không nhập captcha).")
             if reply.get("type") == "captcha_refresh":
                 return None
             return reply.get("cvalue", "")
 
-        results, total = await _run_with_log_stream(ws, run_search(params, ask_captcha))
+        results, total = await _run_cancellable(ws, run_search(params, ask_captcha), inbox)
         await ws.send_json({"type": "done", "results": results, "total": total})
 
+    except OperationCancelled:
+        await _send_cancelled(ws)
     except WebSocketDisconnect:
         pass
     except Exception as e:
