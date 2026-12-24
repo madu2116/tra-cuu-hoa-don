@@ -121,6 +121,10 @@ Origin: https://hoadondientu.gdt.gov.vn
 
 ## Changelog
 
+### 2026-12-24 (phát hành v2.5)
+
+- `windows-portable/build_portable.ps1`: tên zip v2.5.
+
 ### 2026-12-24 (xem / tải từng hóa đơn)
 
 - Cột "Thao tác" trên bảng: Xem (PDF mở tab mới, `?inline=1`), PDF, XML — dùng

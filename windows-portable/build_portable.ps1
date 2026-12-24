@@ -101,7 +101,7 @@ try {
 } catch { }
 
 Write-Host "=== 7/7: Dong goi ZIP ===" -ForegroundColor Cyan
-$ZipPath = Join-Path $DistRoot "$AppName-v2.4-portable.zip"
+$ZipPath = Join-Path $DistRoot "$AppName-v2.5-portable.zip"
 Remove-Item $ZipPath -ErrorAction SilentlyContinue
 Compress-Archive -Path $DistDir -DestinationPath $ZipPath -Force
 
