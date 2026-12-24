@@ -518,6 +518,7 @@ async def generate_and_merge_pdfs(
     invoices: list[dict],
     tab: str = "mua_vao",
     invoice_type: str = "hddt",
+    missing: Optional[list[str]] = None,
 ) -> list[bytes]:
     """
     Tạo PDF cho từng hóa đơn, sau đó merge mỗi 50 cái thành 1 file.
@@ -528,6 +529,8 @@ async def generate_and_merge_pdfs(
         invoices:     Danh sách dict, mỗi dict cần có: nbmst, khhdon, shdon, khmshdon.
         tab:          "ban_ra" hoặc "mua_vao" — dùng khi gọi /detail để fallback QR.
         invoice_type: "hddt" hoặc "may_tinh_tien" — xác định endpoint detail đúng.
+        missing:      list rỗng của caller — được điền "ký hiệu/số" của các hóa
+                      đơn không tạo được PDF.
 
     Returns:
         List[bytes]: mỗi phần tử là 1 merged PDF (tối đa MERGE_BATCH_SIZE hóa đơn/file).
@@ -576,6 +579,9 @@ async def generate_and_merge_pdfs(
             successful.append(r["pdf"])
         else:
             failed.append((r["label"], r["error"] or "Không rõ nguyên nhân"))
+
+    if missing is not None:
+        missing.extend(label for label, _ in failed)
 
     print(f"\n[PDF] ===== KẾT QUẢ CHI TIẾT ({len(successful)}/{len(invoices)} thành công) =====")
     for inv, r in zip(invoices, results):

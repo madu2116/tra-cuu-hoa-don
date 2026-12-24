@@ -62,6 +62,8 @@ _PDF_DOWNLOAD_CACHE: dict[str, tuple[float, list[bytes]]] = {}
 _EXCEL_DOWNLOAD_CACHE: dict[str, tuple[float, bytes]] = {}
 _XML_DOWNLOAD_CACHE: dict[str, tuple[float, bytes]] = {}
 _DOWNLOAD_CACHE_TTL = 300  # giây — dọn file chưa download sau 5 phút
+# Hóa đơn không tạo được PDF, để ghi file danh sách vào ZIP
+_PDF_MISSING: dict[str, tuple[float, list[str]]] = {}
 # Tên file cho lần xuất đúng 1 hóa đơn (nút Xem/PDF/XML trên từng dòng)
 # {download_id: (created_at, tên không đuôi)}
 _SINGLE_NAMES: dict[str, tuple[float, str]] = {}
@@ -389,8 +391,9 @@ async def ws_print_pdf(ws: WebSocket):
         tab          = body.get("tab", "mua_vao")
         invoice_type = body.get("invoice_type", "hddt")
 
+        missing: list[str] = []
         merged_pdfs = await _run_cancellable(
-            ws, generate_and_merge_pdfs(token, cookies, invoices, tab, invoice_type)
+            ws, generate_and_merge_pdfs(token, cookies, invoices, tab, invoice_type, missing=missing)
         )
 
         if not merged_pdfs:
@@ -401,10 +404,15 @@ async def ws_print_pdf(ws: WebSocket):
         download_id = uuid.uuid4().hex
         _PDF_DOWNLOAD_CACHE[download_id] = (time.time(), merged_pdfs)
         _remember_single_name(download_id, invoices)
+        _cleanup_cache(_PDF_MISSING)
+        if missing:
+            _PDF_MISSING[download_id] = (time.time(), missing)
         await ws.send_json({
             "type":        "done",
             "download_id": download_id,
             "batches":     len(merged_pdfs),
+            "count":       len(invoices) - len(missing),
+            "failed":      missing,
         })
 
     except OperationCancelled:
@@ -429,6 +437,7 @@ async def api_print_pdf_download(download_id: str, inline: bool = False):
     _, merged_pdfs = entry
 
     single = _SINGLE_NAMES.pop(download_id, None)
+    missing = _PDF_MISSING.pop(download_id, None)
     if len(merged_pdfs) == 1:
         headers = (_disposition(f"{single[1]}.pdf", inline) if single
                    else {"Content-Disposition": 'attachment; filename="hoa_don.pdf"'})
@@ -439,6 +448,9 @@ async def api_print_pdf_download(download_id: str, inline: bool = False):
     with zipfile.ZipFile(zip_buf, "w", zipfile.ZIP_DEFLATED) as zf:
         for i, pdf_bytes in enumerate(merged_pdfs, 1):
             zf.writestr(f"hoa_don_batch_{i}.pdf", pdf_bytes)
+        if missing:
+            zf.writestr("_hoa_don_thieu.txt",
+                        "Các hóa đơn KHÔNG tạo được PDF (ký hiệu/số):\r\n" + "\r\n".join(missing[1]) + "\r\n")
     zip_buf.seek(0)
     return StreamingResponse(
         zip_buf,

@@ -121,6 +121,14 @@ Origin: https://hoadondientu.gdt.gov.vn
 
 ## Changelog
 
+### 2026-12-24 (PDF báo thiếu, hỏi lại khi xuất nhiều, tích chọn)
+
+- `generate_and_merge_pdfs(missing=[...])` → message `done` có `count`/`failed`,
+  ZIP nhiều batch kèm `_hoa_don_thieu.txt`.
+- Excel chi tiết / PDF / XML trên `CONFIRM_OVER` (100) hóa đơn thì hỏi lại.
+- Ô tích từng dòng + chọn tất cả (theo ô lọc, mọi trang): 4 nút xuất chỉ lấy
+  dòng đã tích; không tích thì xuất tất cả như cũ.
+
 ### 2026-12-24 (phát hành v2.5)
 
 - `windows-portable/build_portable.ps1`: tên zip v2.5.

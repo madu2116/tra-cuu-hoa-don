@@ -287,7 +287,7 @@ class TestSingleInvoice:
 
     @pytest.fixture(autouse=True)
     def fakes(self, monkeypatch):
-        async def pdf(*a):
+        async def pdf(*a, **kw):
             return [b"%PDF-fake"]
 
         async def xml(*a):
@@ -317,3 +317,65 @@ class TestSingleInvoice:
         xml = client.get(f"/api/download-xml/download/{_export_id(client, '/ws/download-xml', two)}")
         assert 'filename="hoa_don.pdf"' in pdf.headers["content-disposition"]
         assert 'filename="hoa_don_xml.zip"' in xml.headers["content-disposition"]
+
+
+# ── PDF báo hóa đơn thiếu ───────────────────────────────────────────────────
+
+class TestPdfMissing:
+
+    def _run(self, client, monkeypatch, batches, lost):
+        async def pdf(token, cookies, invoices, tab, invoice_type, missing=None):
+            missing.extend(lost)
+            return batches
+
+        monkeypatch.setattr(server, "generate_and_merge_pdfs", pdf)
+        with client.websocket_connect("/ws/print-pdf") as ws:
+            ws.send_json({"token": "t", "invoices": [_inv("1"), _inv("2"), _inv("3")]})
+            return _ws_until_end(ws)
+
+    def test_done_message_lists_missing(self, client, monkeypatch):
+        m = self._run(client, monkeypatch, [b"%PDF"], ["C26TAA/2"])
+        assert (m["count"], m["failed"]) == (2, ["C26TAA/2"])
+
+    def test_zip_contains_missing_list(self, client, monkeypatch):
+        m = self._run(client, monkeypatch, [b"%PDF-1", b"%PDF-2"], ["C26TAA/2"])
+        zf = zipfile.ZipFile(io.BytesIO(client.get(f"/api/print-pdf/download/{m['download_id']}").content))
+        assert "C26TAA/2" in zf.read("_hoa_don_thieu.txt").decode("utf-8")
+
+    def test_zip_without_missing_has_no_note(self, client, monkeypatch):
+        m = self._run(client, monkeypatch, [b"%PDF-1", b"%PDF-2"], [])
+        zf = zipfile.ZipFile(io.BytesIO(client.get(f"/api/print-pdf/download/{m['download_id']}").content))
+        assert zf.namelist() == ["hoa_don_batch_1.pdf", "hoa_don_batch_2.pdf"]
+
+    def test_generator_fills_missing(self, monkeypatch):
+        async def one(sem, context, token, inv, client, tab, invoice_type):
+            if inv["shdon"] == "2":
+                return {"label": "C26TAA/2", "ok": False, "pdf": None, "error": "x", "warning": None}
+            raise RuntimeError("boom")
+
+        class _Ctx:
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *a):
+                return False
+
+            @property
+            def chromium(self):
+                return self
+
+            async def launch(self, **kw):
+                return self
+
+            async def new_context(self):
+                return self
+
+            async def close(self):
+                pass
+
+        monkeypatch.setattr(pdf_export, "_process_one", one)
+        monkeypatch.setattr(pdf_export, "async_playwright", _Ctx)
+        lost = []
+        out = asyncio.new_event_loop().run_until_complete(
+            pdf_export.generate_and_merge_pdfs("t", {}, [_inv("2"), _inv("3")], missing=lost))
+        assert out == [] and lost == ["C26TAA/2", "C26TAA/3"]

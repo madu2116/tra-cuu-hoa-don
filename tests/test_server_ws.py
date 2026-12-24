@@ -118,7 +118,7 @@ class TestPrintPdfCancel:
         _route_print_to_ws(monkeypatch)
         finished = {"v": False}
 
-        async def slow_pdf(token, cookies, invoices, tab, invoice_type):
+        async def slow_pdf(token, cookies, invoices, tab, invoice_type, missing=None):
             for i in range(len(invoices)):
                 report_progress(i + 1, len(invoices))
                 await asyncio.sleep(0.2)

@@ -215,6 +215,7 @@ input::placeholder { color: var(--placeholder); }
 @keyframes spin { to { transform: rotate(360deg); } }
 .export-label { color: var(--muted); font-size: 13px; }
 .row-act { padding: 2px 5px; font-size: 12.5px; }
+.row-sel, #selAll { width: 15px; height: 15px; cursor: pointer; vertical-align: middle; }
 .progress-wrap { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
 .progress { flex: 1; height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; }
 .progress > div { height: 100%; width: 0; background: var(--brand); transition: width .25s; }
@@ -619,6 +620,7 @@ tfoot td.sticky { z-index: 2; }
         <button class="btn btn-success" id="btnExport" type="button">Excel chi tiết</button>
         <button class="btn btn-default" id="btnPrintPdf" type="button">PDF</button>
         <button class="btn btn-default" id="btnXml" type="button">XML</button>
+        <button type="button" class="btn btn-link btn-sm" id="btnClearSel" hidden>Bỏ chọn</button>
       </div>
 
       <div class="table-wrap" id="tableWrap">
@@ -757,6 +759,7 @@ const state = {
   total: 0,
   resultsMeta: null,       // {tab, invoice_type, tuNgay, denNgay}
   view: [],
+  selected: new Set(),     // dòng được tích để xuất (object trong allResults); rỗng = xuất tất cả
   sort: { key: null, dir: 1 },
   filter: '',
   currentPage: 1,
@@ -1123,6 +1126,7 @@ function updateControls() {
   $('searchHint').textContent = reason;
 
   const noData = !state.allResults.length;
+  const picked = pickedRows();
   const lock = !!state.busy || noData || !state.token;
   $('btnExport').disabled = lock;
   $('btnPrintPdf').disabled = lock;
@@ -1132,7 +1136,9 @@ function updateControls() {
   document.querySelectorAll('.row-act').forEach(b => { b.disabled = lock; });
   // Mọi kiểu xuất đều lấy TOÀN BỘ kết quả, kể cả khi đang lọc nhanh → ghi rõ số hóa đơn
   const n = state.allResults.length;
+  $('btnClearSel').hidden = !picked.length;
   $('exportLabel').textContent = !n ? 'Xuất file'
+    : picked.length ? `Xuất ${picked.length} hóa đơn đã chọn:`
     : state.filter.trim() ? `Xuất tất cả ${n} hóa đơn (không theo ô lọc):` : `Xuất ${n} hóa đơn:`;
   const why = state.busy ? 'Đang chạy một tác vụ khác' : noData ? 'Chưa có kết quả để xuất' : !state.token ? 'Cần kết nối tài khoản GDT' : '';
   $('btnList').title = state.busy || noData ? why : 'Mỗi hóa đơn một dòng, xuất ngay từ kết quả đang có';
@@ -1140,6 +1146,11 @@ function updateControls() {
   $('btnPrintPdf').title = why || 'Tạo PDF để xem và in';
   $('btnXml').title = why || 'Tải file XML gốc của từng hóa đơn, nén ZIP';
 }
+
+// Dòng đã tích (theo thứ tự kết quả); không tích gì thì các nút xuất lấy tất cả
+// (khai báo function để gọi được từ updateControls lúc khôi phục phiên khi mở trang)
+function pickedRows() { return state.allResults.filter(r => state.selected.has(r)); }
+function exportRows() { const p = pickedRows(); return p.length ? p : state.allResults; }
 
 // ═══ Trạng thái tác vụ / tiến độ / nhật ký ═════════════════════════════════
 const BADGE = { running: ['s-running', true], done: ['s-done'], warn: ['s-warn'], error: ['s-error'], idle: ['s-idle'] };
@@ -1290,6 +1301,7 @@ function doSearch() {
       finished = true;
       hideCaptcha();
       state.allResults = msg.results || [];
+      state.selected.clear();
       state.total = msg.total ?? state.allResults.length;
       state.resultsMeta = meta;
       state.currentPage = 1;
@@ -1393,6 +1405,7 @@ $('btnReset').addEventListener('click', updateMoreCount);
 // ═══ Bảng kết quả ══════════════════════════════════════════════════════════
 const tsuatOf = r => { const l = r.thttltsuat || []; return l.length ? (l[0].tsuat || '') : ''; };
 const COLUMNS = [
+  { key: 'sel',      label: '', fixed: true, sticky: true, width: 40 },
   { key: 'stt',      label: 'STT', fixed: true, sticky: true, width: 52, num: true },
   { key: 'shdon',    label: 'Số hóa đơn', sticky: true, fixed: true, get: r => r.shdon, sort: 'num' },
   { key: 'act',      label: 'Thao tác', fixed: true, sticky: true, width: 138 },
@@ -1500,6 +1513,7 @@ function renderResults() {
     const cls = [c.sticky ? 'sticky' : '', c === lastSticky ? 'last' : '', c.num ? 'num' : '', sortable ? 'sortable' : '', c.cls === 'end' ? 'end' : ''].filter(Boolean).join(' ');
     const style = c.sticky ? ` style="left:${stickyLeft[c.key]}px;min-width:${c.width || 110}px"` : '';
     const ind = sortable ? `<span class="sort-ind" aria-hidden="true">${active ? (state.sort.dir > 0 ? '▲' : '▼') : ''}</span>` : '';
+    if (c.key === 'sel') return `<th class="${cls}"${style}><input type="checkbox" id="selAll" aria-label="Chọn tất cả hóa đơn đang hiện" title="Chọn tất cả (theo ô lọc, mọi trang)"></th>`;
     return `<th class="${cls}"${style}${aria} data-key="${c.key}" ${sortable ? 'tabindex="0" title="Bấm để sắp xếp"' : ''}>${esc(c.label)}${ind}</th>`;
   }).join('');
 
@@ -1523,6 +1537,7 @@ function renderResults() {
       const isVoid = TTHAI_VOID.has(String(r.tthai));
       return `<tr${isVoid ? ' class="void" title="Hóa đơn đã bị thay thế/hủy — không cộng vào dòng tổng"' : ''}>` + cols.map(c => {
         let v;
+        if (c.key === 'sel') return `<td class="sticky" style="left:${stickyLeft[c.key]}px"><input type="checkbox" class="row-sel" data-i="${start + i}" aria-label="Chọn hóa đơn số ${esc(r.shdon)}"${state.selected.has(r) ? ' checked' : ''}></td>`;
         if (c.key === 'stt') v = start + i + 1;
         else if (c.key === 'act') return `<td class="sticky${c === lastSticky ? ' last' : ''}" style="left:${stickyLeft[c.key]}px">` +
           [['view', 'Xem'], ['pdf', 'PDF'], ['xml', 'XML']].map(([act, text]) =>
@@ -1562,8 +1577,30 @@ function renderResults() {
   $('pageTotal').textContent = `/ ${pages}`;
   $('btnFirst').disabled = $('btnPrev').disabled = state.currentPage <= 1;
   $('btnLast').disabled = $('btnNext').disabled = state.currentPage >= pages;
+  syncSelectAll();
   updateControls();
 }
+
+function syncSelectAll() {
+  const box = $('selAll');
+  if (!box) return;
+  const n = state.view.filter(r => state.selected.has(r)).length;
+  box.checked = !!n && n === state.view.length;
+  box.indeterminate = !!n && n < state.view.length;
+}
+$('resultHead').addEventListener('change', e => {
+  if (e.target.id !== 'selAll') return;
+  state.view.forEach(r => e.target.checked ? state.selected.add(r) : state.selected.delete(r));
+  renderResults();
+});
+$('resultBody').addEventListener('change', e => {
+  if (!e.target.matches('.row-sel')) return;
+  const r = state.view[Number(e.target.dataset.i)];
+  e.target.checked ? state.selected.add(r) : state.selected.delete(r);
+  syncSelectAll();
+  updateControls();
+});
+$('btnClearSel').addEventListener('click', () => { state.selected.clear(); renderResults(); });
 
 $('resultHead').addEventListener('click', e => {
   const th = e.target.closest('th.sortable');
@@ -1596,7 +1633,7 @@ $('pageInput').addEventListener('change', e => goPage(parseInt(e.target.value) |
 // ═══ Xuất Excel / In PDF (thanh tiến độ + Huỷ) ═════════════════════════════
 function runExport({ kind, path, label, extra, onDone, rows, onStop }) {
   const meta = state.resultsMeta;
-  const invoices = (rows || state.allResults).map(r => ({
+  const invoices = (rows || exportRows()).map(r => ({
     nbmst: r.nbmst || '', khhdon: r.khhdon || '', shdon: String(r.shdon || ''), khmshdon: String(r.khmshdon || '1'), tdlap: r.tdlap || r.nky || '',
   }));
   const Label = label.charAt(0).toUpperCase() + label.slice(1);
@@ -1634,13 +1671,25 @@ function runExport({ kind, path, label, extra, onDone, rows, onStop }) {
   ws.onclose = () => { if (!finished && onStop) onStop(); if (!finished && state.busy === kind) endOp('error', 'Lỗi', `Mất kết nối tới ứng dụng khi đang ${label}.`); };
 }
 
+// Xuất số lượng lớn phải gọi GDT từng hóa đơn → hỏi lại. Giây/hóa đơn đo thực tế 24/12/2026.
+const CONFIRM_OVER = 100;
+const shortList = a => a.slice(0, 10).join(', ') + (a.length > 10 ? ` và ${a.length - 10} hóa đơn khác (xem nhật ký)` : '');
+async function confirmLarge(what, secsPerInvoice) {
+  const n = exportRows().length;
+  if (n <= CONFIRM_OVER) return true;
+  const minutes = Math.ceil(n * secsPerInvoice / 60);
+  return uiConfirm(`${what} cho ${n} hóa đơn?`,
+    `Mất khoảng ${minutes} phút, lâu hơn nếu GDT giới hạn tần suất. Có thể bấm Huỷ giữa chừng. Muốn ít hơn thì tích chọn từng hóa đơn hoặc thu hẹp khoảng ngày.`,
+    'Xuất');
+}
+
 function download(href, filename) {
   const a = Object.assign(document.createElement('a'), { href, download: filename });
   a.click();
 }
 
-$('btnExport').addEventListener('click', () => {
-  if ($('btnExport').disabled) return;
+$('btnExport').addEventListener('click', async () => {
+  if ($('btnExport').disabled || !await confirmLarge('Xuất Excel chi tiết', 1.2)) return;
   runExport({
     kind: 'excel', path: '/ws/export-excel', label: 'xuất Excel',
     extra: m => ({ tu_ngay: m.tuNgay || '', den_ngay: m.denNgay || '' }),
@@ -1659,14 +1708,21 @@ $('btnExport').addEventListener('click', () => {
   });
 });
 
-$('btnPrintPdf').addEventListener('click', () => {
-  if ($('btnPrintPdf').disabled) return;
+$('btnPrintPdf').addEventListener('click', async () => {
+  if ($('btnPrintPdf').disabled || !await confirmLarge('Tạo PDF', 1)) return;
   runExport({
     kind: 'pdf', path: '/ws/print-pdf', label: 'tạo PDF',
     extra: () => ({}),
     onDone: msg => {
       const zip = msg.batches > 1;
       download(`/api/print-pdf/download/${msg.download_id}`, zip ? 'hoa_don_pdf.zip' : 'hoa_don.pdf');
+      const failed = msg.failed || [];
+      if (failed.length) {
+        appendLog(`⚠ Thiếu ${failed.length} hóa đơn: ${failed.join(', ')}`, 'l-warn');
+        endOp('warn', 'Thiếu dữ liệu', `Đã tải PDF nhưng thiếu ${failed.length}/${msg.count + failed.length} hóa đơn: ${shortList(failed)}. Thử tạo lại sau ít phút.`);
+        toggleLog(true);
+        return;
+      }
       const warned = [...$('logConsole').children].some(d => d.className === 'l-warn' || d.className === 'l-err');
       endOp(warned ? 'warn' : 'done', warned ? 'Xong, có cảnh báo' : 'Hoàn tất',
         `Đã tạo PDF${zip ? ` (${msg.batches} file, nén ZIP)` : ''} — file đang tải về.` + (warned ? ' Một số hóa đơn có cảnh báo, xem nhật ký.' : ''));
@@ -1674,8 +1730,8 @@ $('btnPrintPdf').addEventListener('click', () => {
   });
 });
 
-$('btnXml').addEventListener('click', () => {
-  if ($('btnXml').disabled) return;
+$('btnXml').addEventListener('click', async () => {
+  if ($('btnXml').disabled || !await confirmLarge('Tải XML', 0.7)) return;
   runExport({
     kind: 'xml', path: '/ws/download-xml', label: 'tải XML',
     extra: () => ({}),
@@ -1687,7 +1743,7 @@ $('btnXml').addEventListener('click', () => {
         endOp('warn', 'Thiếu dữ liệu', `Đã tải ${msg.count} file XML, thiếu ${failed.length} hóa đơn (danh sách nằm trong file ZIP). Thử tải lại sau ít phút.`);
         toggleLog(true);
       } else {
-        endOp('done', 'Hoàn tất', `Đã tạo ZIP gồm ${msg.count} file XML — file đang tải về.`);
+        endOp('done', 'Hoàn tất', msg.count === 1 ? 'Đang tải về file XML.' : `Đã tạo ZIP gồm ${msg.count} file XML — file đang tải về.`);
       }
     },
   });
@@ -1731,7 +1787,7 @@ const LIST_KEYS = ['khmshdon', 'khhdon', 'shdon', 'tdlap', 'nky', 'nbmst', 'nbte
 $('btnList').addEventListener('click', async () => {
   if ($('btnList').disabled) return;
   const meta = state.resultsMeta;
-  const invoices = state.allResults.map(r => Object.fromEntries(LIST_KEYS.map(k => [k, r[k] ?? null])));
+  const invoices = exportRows().map(r => Object.fromEntries(LIST_KEYS.map(k => [k, r[k] ?? null])));
   $('btnList').disabled = true;
   try {
     const res = await fetch('/api/export-list', {
